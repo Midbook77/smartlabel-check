@@ -1,0 +1,17 @@
+{
+  "name": "smartlabel-check",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SmartLabel Check: web app plus Android app (Capacitor) with Google ML Kit text recognition",
+  "scripts": {
+    "www": "rm -rf www && mkdir -p www && cp -r index.html admin.html config.js manifest.json icons www/"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3",
+    "@pantrist/capacitor-plugin-ml-kit-text-recognition": "8.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3"
+  }
+}

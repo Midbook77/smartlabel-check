@@ -1,0 +1,6 @@
+{
+  "appId": "io.github.midbook77.smartlabelcheck",
+  "appName": "SmartLabel Check",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}

@@ -408,6 +408,13 @@ function rot(img,deg){const c=document.createElement('canvas'),w=img.naturalWidt
  c.width=(deg%180?h:w)*sc;c.height=(deg%180?w:h)*sc;const x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(deg*Math.PI/180);x.drawImage(img,-w*sc/2,-h*sc/2,w*sc,h*sc);
  const o=new Image();o.src=c.toDataURL('image/jpeg',.92);return o}
 
+/* In the Android app (Capacitor) the text is read by Google ML Kit on the device: much faster than Tesseract. */
+const CAP=window.Capacitor;
+const NATIVE=!!(CAP&&CAP.nativePromise&&((CAP.getPlatform&&CAP.getPlatform()==='android')||CAP.platform==='android'));
+function toB64(img){const w=img.naturalWidth,h=img.naturalHeight,sc=Math.min(1,2000/Math.max(w,h)),cv=document.createElement('canvas');
+ cv.width=Math.round(w*sc);cv.height=Math.round(h*sc);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.9).split(',')[1]}
+async function mlkit(b64,deg){const r=await CAP.nativePromise('CapacitorPluginMlKitTextRecognition','detectText',{base64Image:b64,rotation:deg});return (r&&r.text)||''}
+const score=q=>(q.c?2:0)+(q.trk?2:0)+(q.items?1:0)+(q.v>0?1:0);
 async function onPhoto(e){const f=e.target.files&&e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);
  const img=new Image();img.alt='ภาพจ่าหน้าที่ถ่าย';img.src=url;setVf(img);cur=null;done.clear();setShot(url);drawPend();
  $('vf').classList.add('busy');$('status').textContent='กำลังอ่านจ่าหน้า…';const t0=performance.now();
@@ -415,21 +422,25 @@ async function onPhoto(e){const f=e.target.files&&e.target.files[0];if(!f)return
   await img.decode().catch(()=>{});
   const trk=await readBarcode(img);
   let p={trk,c:'',s:'',items:'',it:'  ',v:NaN,cur:'USD',o:'',co:false,cat:'other',hs:''};
-  if(window.Tesseract){
+  if(NATIVE){const b64=toB64(img);
+   for(const deg of [0,90,270]){$('status').textContent='กำลังอ่านข้อความ'+(deg?' (หมุนภาพ '+deg+'°)':'')+'…';
+    const q=parse(await mlkit(b64,deg));const sc=score(q);
+    if(sc>(p.sc||0)){p={...q,trk:trk||q.trk,sc}}if(q.c&&(q.trk||trk))break}
+  }else if(window.Tesseract){
    const w=await getWorker();
    for(const deg of [0,90,270]){$('status').textContent='กำลังอ่านข้อความ'+(deg?' (หมุนภาพ '+deg+'°)':'')+'…';
     const src=deg?rot(img,deg):f;if(deg)await src.decode().catch(()=>{});
-    const {data}=await w.recognize(src);const q=parse(data.text||'');const sc=(q.c?2:0)+(q.trk?2:0)+(q.items?1:0)+(q.v>0?1:0);
+    const {data}=await w.recognize(src);const q=parse(data.text||'');const sc=score(q);
     if(sc>(p.sc||0)){p={...q,trk:trk||q.trk,sc}}if(q.c&&(q.trk||trk))break}
   }
   p.src='photo';p.via='photo';cur=p;const sec=((performance.now()-t0)/1000).toFixed(1);
-  $('status').textContent=(p.trk?'เลขพัสดุ '+p.trk+(trk?' (บาร์โค้ด)':' (จากข้อความ ตรวจเลขท้ายแล้ว)'):'อ่านเลขพัสดุไม่ได้')+` · ${sec} วินาที`;
-  if(!window.Tesseract)openSheet((trk?'ได้เลขพัสดุจากบาร์โค้ดแล้ว ':'')+'กรอกข้อมูลที่เหลือจากรูป (เวอร์ชันติดตั้งจะอ่านข้อความให้)');
+  $('status').textContent=(p.trk?'เลขพัสดุ '+p.trk+(trk?' (บาร์โค้ด)':' (จากข้อความ ตรวจเลขท้ายแล้ว)'):'อ่านเลขพัสดุไม่ได้')+` · ${sec} วินาที · ${NATIVE?'ML Kit':window.Tesseract?'Tesseract':'กรอกเอง'}`;
+  if(!NATIVE&&!window.Tesseract)openSheet((trk?'ได้เลขพัสดุจากบาร์โค้ดแล้ว ':'')+'กรอกข้อมูลที่เหลือจากรูป (เวอร์ชันติดตั้งจะอ่านข้อความให้)');
   else if(!p.c||!p.s)openSheet('ระบบอ่านไม่ครบ ตรวจและเติมข้อมูล เช่น บริการ');else{drawResult();go('result')}
  }catch(err){$('status').textContent='อ่านภาพไม่สำเร็จ กรอกข้อมูลเองได้';openSheet('กรอกข้อมูลจากรูป')}
  finally{$('vf').classList.remove('busy');e.target.value='';drawPend()}}
 $('photo').addEventListener('change',onPhoto);$('gallery').addEventListener('change',onPhoto);
-if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(err){}}
+if('serviceWorker' in navigator&&!NATIVE){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(err){}}
 
 /* ---------- online: rules and scan log in Supabase (no login needed) ---------- */
 const CFG=window.SLC_CONFIG||{};
