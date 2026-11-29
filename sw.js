@@ -1,7 +1,7 @@
 // SmartLabel Check service worker.
 // The app is online: pages, settings and rules always come from the network.
 // Only the large OCR files are kept on the device so they are not downloaded every time.
-const VERSION = 'slc-v4';
+const VERSION = 'slc-v5';
 const HEAVY = ['./lib/tesseract.min.js', './lib/worker.min.js',
   './lib/core/tesseract-core-simd-lstm.wasm.js', './lib/core/tesseract-core-lstm.wasm.js',
   './lang/eng.traineddata.gz'];
@@ -22,6 +22,6 @@ self.addEventListener('fetch', e => {
       const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); return r;
     })));
   } else {
-    e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+    e.respondWith(fetch(e.request, {cache: 'no-cache'}).catch(() => caches.match(e.request)));
   }
 });
