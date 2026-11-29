@@ -29,10 +29,16 @@ insert into public.profiles (id, email, display_name)
   select id, email, split_part(email, '@', 1) from auth.users
   on conflict (id) do nothing;
 
-create or replace function public.is_admin() returns boolean
+-- Admin check lives outside the API schema so it cannot be called directly.
+create schema if not exists private;
+revoke all on schema private from public;
+grant usage on schema private to authenticated;
+create or replace function private.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin');
 $$;
+revoke execute on function private.is_admin() from public, anon;
+grant execute on function private.is_admin() to authenticated;
 
 -- ---------- rules: the table the counter app checks against ----------
 create table if not exists public.rules (
@@ -97,7 +103,7 @@ create trigger rules_touch_del after delete on public.rules
 create table if not exists public.scans (
   id bigint generated always as identity primary key,
   created_at timestamptz not null default now(),
-  user_id uuid not null default auth.uid() references auth.users(id) on delete set null,
+  user_id uuid default auth.uid() references auth.users(id) on delete set null,
   office text default '',
   country text,
   service text,
@@ -107,6 +113,7 @@ create table if not exists public.scans (
   source text                                                     -- photo, sample, manual
 );
 create index if not exists scans_created_at on public.scans (created_at desc);
+create index if not exists scans_user_id on public.scans (user_id);
 
 -- ---------- who may do what ----------
 alter table public.profiles enable row level security;
@@ -116,34 +123,36 @@ alter table public.scans enable row level security;
 
 drop policy if exists "profiles: read own or admin" on public.profiles;
 create policy "profiles: read own or admin" on public.profiles for select to authenticated
-  using (id = auth.uid() or public.is_admin());
+  using (id = (select auth.uid()) or private.is_admin());
 drop policy if exists "profiles: admin edits" on public.profiles;
 create policy "profiles: admin edits" on public.profiles for update to authenticated
-  using (public.is_admin()) with check (public.is_admin());
+  using (private.is_admin()) with check (private.is_admin());
 
 drop policy if exists "rules: signed-in users read" on public.rules;
 create policy "rules: signed-in users read" on public.rules for select to authenticated using (true);
 drop policy if exists "rules: admin adds" on public.rules;
-create policy "rules: admin adds" on public.rules for insert to authenticated with check (public.is_admin());
+create policy "rules: admin adds" on public.rules for insert to authenticated with check (private.is_admin());
 drop policy if exists "rules: admin edits" on public.rules;
-create policy "rules: admin edits" on public.rules for update to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy "rules: admin edits" on public.rules for update to authenticated using (private.is_admin()) with check (private.is_admin());
 drop policy if exists "rules: admin deletes" on public.rules;
-create policy "rules: admin deletes" on public.rules for delete to authenticated using (public.is_admin());
+create policy "rules: admin deletes" on public.rules for delete to authenticated using (private.is_admin());
 
 drop policy if exists "audit: admin reads" on public.rule_audit;
-create policy "audit: admin reads" on public.rule_audit for select to authenticated using (public.is_admin());
+create policy "audit: admin reads" on public.rule_audit for select to authenticated using (private.is_admin());
 
 drop policy if exists "scans: add own" on public.scans;
-create policy "scans: add own" on public.scans for insert to authenticated with check (user_id = auth.uid());
+create policy "scans: add own" on public.scans for insert to authenticated with check (user_id = (select auth.uid()));
 drop policy if exists "scans: read own or admin" on public.scans;
 create policy "scans: read own or admin" on public.scans for select to authenticated
-  using (user_id = auth.uid() or public.is_admin());
+  using (user_id = (select auth.uid()) or private.is_admin());
 
 grant select, update on public.profiles to authenticated;
 grant select, insert, update, delete on public.rules to authenticated;
 grant select on public.rule_audit to authenticated;
 grant select, insert on public.scans to authenticated;
 revoke all on public.profiles, public.rules, public.rule_audit, public.scans from anon;
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+revoke execute on function public.rules_touch() from public, anon, authenticated;
 
 -- ---------- starter rules (sample rules from the prototype; the rule owner should confirm them) ----------
 insert into public.rules (id, sort, level, fix, scope, title, reason, ok_text, countries, exclude_countries, services, keywords,
