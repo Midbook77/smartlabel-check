@@ -110,7 +110,12 @@ create table if not exists public.scans (
   first_level text check (first_level in ('ok','warn','stop')),  -- result when first scanned
   outcome text check (outcome in ('ok','fix','stop')),           -- accepted at once / fixed then accepted / refused
   rule_ids text[] not null default '{}',
-  source text                                                     -- photo, sample, manual
+  source text,                                                    -- photo, sample, manual
+  constraint scans_country_len check (country is null or char_length(country) <= 3),
+  constraint scans_service_ok check (service is null or service in ('EMS','EPACKET','EPACKET_DDP','AIR','CP','CPP')),
+  constraint scans_office_len check (char_length(coalesce(office,'')) <= 80),
+  constraint scans_rules_len check (cardinality(rule_ids) <= 30),
+  constraint scans_source_ok check (source is null or source in ('photo','sample','manual'))
 );
 create index if not exists scans_created_at on public.scans (created_at desc);
 create index if not exists scans_user_id on public.scans (user_id);
@@ -128,8 +133,9 @@ drop policy if exists "profiles: admin edits" on public.profiles;
 create policy "profiles: admin edits" on public.profiles for update to authenticated
   using (private.is_admin()) with check (private.is_admin());
 
-drop policy if exists "rules: signed-in users read" on public.rules;
-create policy "rules: signed-in users read" on public.rules for select to authenticated using (true);
+-- The counter app works without login: everyone may read the rules.
+drop policy if exists "rules: everyone reads" on public.rules;
+create policy "rules: everyone reads" on public.rules for select to anon, authenticated using (true);
 drop policy if exists "rules: admin adds" on public.rules;
 create policy "rules: admin adds" on public.rules for insert to authenticated with check (private.is_admin());
 drop policy if exists "rules: admin edits" on public.rules;
@@ -140,8 +146,10 @@ create policy "rules: admin deletes" on public.rules for delete to authenticated
 drop policy if exists "audit: admin reads" on public.rule_audit;
 create policy "audit: admin reads" on public.rule_audit for select to authenticated using (private.is_admin());
 
-drop policy if exists "scans: add own" on public.scans;
-create policy "scans: add own" on public.scans for insert to authenticated with check (user_id = (select auth.uid()));
+-- Anyone may add a scan result; only admins may read the log.
+drop policy if exists "scans: anyone adds" on public.scans;
+create policy "scans: anyone adds" on public.scans for insert to anon, authenticated
+  with check (user_id is null or user_id = (select auth.uid()));
 drop policy if exists "scans: read own or admin" on public.scans;
 create policy "scans: read own or admin" on public.scans for select to authenticated
   using (user_id = (select auth.uid()) or private.is_admin());
@@ -151,6 +159,8 @@ grant select, insert, update, delete on public.rules to authenticated;
 grant select on public.rule_audit to authenticated;
 grant select, insert on public.scans to authenticated;
 revoke all on public.profiles, public.rules, public.rule_audit, public.scans from anon;
+grant select on public.rules to anon;
+grant insert on public.scans to anon;
 revoke execute on function public.handle_new_user() from public, anon, authenticated;
 revoke execute on function public.rules_touch() from public, anon, authenticated;
 

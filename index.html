@@ -120,26 +120,14 @@ body.out .tabs,body.out .demo{display:none}
 <header class="bar">
 <div class="row">
 <div class="logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/><circle cx="18" cy="17" r="4" fill="#d71920" stroke="#fff"/><path d="M16.3 17l1.2 1.2 2.2-2.4"/></svg></div>
-<div><h1>SmartLabel <span>Check</span></h1><small id="who">กำลังเชื่อมต่อ…</small></div>
+<div><h1>SmartLabel <span>Check</span></h1><small id="who">ยังไม่ได้ตั้งชื่อที่ทำการ</small></div>
 <div class="pill" id="ver"><span class="dot"></span>ออนไลน์</div>
 </div>
 <div class="demo" id="demoBar">ต้นแบบทดลอง · ใช้ข้อมูลสมมติเท่านั้น ห้ามใช้ข้อมูลลูกค้าจริง</div>
 </header>
 
-<!-- Login -->
-<section class="screen" id="s-login" aria-label="เข้าสู่ระบบ">
-<h2>SmartLabel <span>Check</span></h2>
-<p>เข้าสู่ระบบด้วยบัญชีที่ผู้ดูแลสร้างให้</p>
-<form class="login" id="loginForm">
-<label class="f">อีเมล<input id="email" type="email" autocomplete="username" required></label>
-<label class="f">รหัสผ่าน<input id="pass" type="password" autocomplete="current-password" required></label>
-<div class="err" id="loginErr" role="alert"></div>
-<button class="btn red" id="loginBtn" type="submit" style="min-height:52px">เข้าสู่ระบบ</button>
-</form>
-</section>
-
 <!-- Scan -->
-<section class="screen" id="s-scan" aria-label="สแกน">
+<section class="screen on" id="s-scan" aria-label="สแกน">
 <div class="vf" id="vf">
 <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
 <div class="hint" id="vfIn">ถ่ายทีละใบ ให้บาร์โค้ดและข้อความอยู่ในกรอบ<br><small style="opacity:.8">ตั้งให้ตรง · ระวังแสงสะท้อนจากเทป</small></div>
@@ -175,8 +163,8 @@ body.out .tabs,body.out .demo{display:none}
 
 <!-- Rules -->
 <section class="screen" id="s-rules" aria-label="กฎ">
-<div class="acct"><div><b id="acName">—</b><br><small style="color:var(--soft)" id="acInfo"></small></div>
-<div class="r"><a class="btn blue" id="adminLink" href="admin.html" hidden>หน้าผู้ดูแล</a><button class="btn" id="logout">ออกจากระบบ</button></div></div>
+<div class="acct"><label class="f">ที่ทำการ / เคาน์เตอร์ของเครื่องนี้ (ใช้แยกสถิติ)<input id="office" maxlength="80" placeholder="เช่น ปณ.หลักสี่ เคาน์เตอร์ 2"></label>
+<div class="r"><button class="btn blue" id="saveOffice">บันทึกชื่อ</button><a class="btn" href="admin.html">หน้าผู้ดูแล</a></div></div>
 <div class="sec" style="margin-top:4px" id="rulesHead">ตารางกฎ · ผู้ดูแล: ฝ่ายบริการธุรกิจระหว่างประเทศ</div>
 <p class="muted" style="font-size:14px;color:var(--soft);margin:0 2px 12px">ระบบตัดสินจากตารางนี้เท่านั้น ทุกผลบอกได้ว่ามาจากกฎข้อไหน</p>
 <div id="rules"></div>
@@ -412,46 +400,31 @@ async function onPhoto(e){const f=e.target.files&&e.target.files[0];if(!f)return
 $('photo').addEventListener('change',onPhoto);$('gallery').addEventListener('change',onPhoto);
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(err){}}
 
-/* ---------- online: login, rules and scan log in Supabase ---------- */
+/* ---------- online: rules and scan log in Supabase (no login needed) ---------- */
 const CFG=window.SLC_CONFIG||{};
-const sb=window.supabase&&CFG.url?window.supabase.createClient(CFG.url,CFG.key):null;
-let me={};
+const sb=window.supabase&&CFG.url?window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:false}}):null;
 const thDate=s=>{try{return new Date(s).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'})}catch(e){return ''}};
-function showLogin(msg){document.body.classList.add('out');$('who').textContent='ยังไม่ได้เข้าสู่ระบบ';$('loginErr').textContent=msg||'';go('login')}
+let office='';try{office=localStorage.getItem('slc_office')||''}catch(e){}
+function drawOffice(){$('who').textContent=office||'ยังไม่ได้ตั้งชื่อที่ทำการ · ตั้งได้ที่แท็บกฎ';$('office').value=office}
+$('saveOffice').addEventListener('click',()=>{office=$('office').value.trim().slice(0,80);try{localStorage.setItem('slc_office',office)}catch(e){}drawOffice();toast('บันทึกชื่อที่ทำการแล้ว')});
+function useSaved(msg){try{RULES=JSON.parse(localStorage.getItem('slc_rules')||'[]')}catch(e){RULES=[]}
+ $('ver').innerHTML='<span class="dot" style="background:#c98a00"></span>'+(RULES.length?'ใช้กฎที่บันทึกไว้':'ไม่มีกฎ');toast(msg)}
 async function loadRules(){
+ if(!sb){useSaved('เชื่อมต่อระบบไม่ได้ ใช้กฎที่บันทึกไว้ในเครื่อง');drawRules();return}
  const {data,error}=await sb.from('rules').select('*').eq('active',true).order('sort').order('id');
- if(error||!data){
-  try{RULES=JSON.parse(localStorage.getItem('slc_rules')||'[]')}catch(e){RULES=[]}
-  $('ver').innerHTML='<span class="dot" style="background:#c98a00"></span>ใช้กฎที่บันทึกไว้';toast('โหลดกฎล่าสุดไม่ได้ ใช้กฎที่บันทึกไว้ในเครื่อง');
- }else{
-  RULES=data;try{localStorage.setItem('slc_rules',JSON.stringify(data))}catch(e){}
+ if(error||!data)useSaved('โหลดกฎล่าสุดไม่ได้ ใช้กฎที่บันทึกไว้ในเครื่อง');
+ else{RULES=data;try{localStorage.setItem('slc_rules',JSON.stringify(data))}catch(e){}
   const last=data.reduce((m,r)=>r.updated_at>m?r.updated_at:m,'');
-  $('ver').innerHTML=`<span class="dot"></span>กฎ ${data.length} ข้อ`;$('rulesHead').textContent=`ตารางกฎ ${data.length} ข้อ · อัปเดต ${thDate(last)} · ผู้ดูแล: ฝ่ายบริการธุรกิจระหว่างประเทศ`;
- }
+  $('ver').innerHTML=`<span class="dot"></span>กฎ ${data.length} ข้อ`;$('rulesHead').textContent=`ตารางกฎ ${data.length} ข้อ · อัปเดต ${thDate(last)} · ผู้ดูแล: ฝ่ายบริการธุรกิจระหว่างประเทศ`}
  drawRules()}
-async function startSession(user){
- const {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();
- me=data||{email:user.email,display_name:user.email,role:'staff',office:''};
- $('who').textContent=`${me.display_name||me.email}${me.office?' · '+me.office:''}`;
- $('acName').textContent=me.display_name||me.email;
- $('acInfo').textContent=`${me.email||''} · ${me.office||'ยังไม่ระบุที่ทำการ'} · ${me.role==='admin'?'ผู้ดูแล':'พนักงาน'}`;
- $('adminLink').hidden=me.role!=='admin';
- document.body.classList.remove('out');go('scan');await loadRules();flushScans()}
 let pending=[];try{pending=JSON.parse(localStorage.getItem('slc_pending')||'[]')}catch(e){pending=[]}
-const savePending=()=>{try{localStorage.setItem('slc_pending',JSON.stringify(pending))}catch(e){}};
+const savePending=()=>{try{localStorage.setItem('slc_pending',JSON.stringify(pending.slice(-500)))}catch(e){}};
 async function flushScans(){if(!sb||!pending.length)return;const batch=pending.slice();
  const {error}=await sb.from('scans').insert(batch);if(!error){pending=pending.slice(batch.length);savePending()}}
-function logScan(row){if(!sb)return;pending.push(row);savePending();flushScans()}
-$('loginForm').addEventListener('submit',async e=>{e.preventDefault();if(!sb){$('loginErr').textContent='เชื่อมต่อระบบไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่';return}
- $('loginBtn').disabled=true;$('loginErr').textContent='';
- const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value});
- $('loginBtn').disabled=false;
- if(error){$('loginErr').textContent=/invalid/i.test(error.message)?'อีเมลหรือรหัสผ่านไม่ถูกต้อง':'เข้าสู่ระบบไม่ได้: '+error.message;return}
- $('pass').value='';startSession(data.user)});
-$('logout').addEventListener('click',async()=>{await sb.auth.signOut();RULES=[];me={};showLogin('ออกจากระบบแล้ว')});
-drawStats();
-(async()=>{if(!sb){showLogin('เชื่อมต่อระบบไม่ได้ ตรวจอินเทอร์เน็ตแล้วเปิดใหม่');return}
- const {data}=await sb.auth.getSession();if(data&&data.session)startSession(data.session.user);else showLogin()})();
+function logScan(row){pending.push(row);savePending();flushScans()}
+const me={get office(){return office}};
+drawOffice();drawStats();loadRules().then(flushScans);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadRules()});
 }
 </script>
 </body>
