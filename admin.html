@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartLabel Check · ผู้ดูแล</title>
+<meta name="theme-color" content="#ffffff">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--red:#d71920;--blue:#1a3a8f;--ink:#1b2440;--soft:#5d6781;--line:#e1e5ee;--tint:#f4f6fa;--ok:#1e7b3c;--stop:#c8161d;
+--air:repeating-linear-gradient(135deg,#d71920 0 10px,#fff 10px 16px,#1a3a8f 16px 26px,#fff 26px 32px)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:#eef1f7;color:var(--ink);font:15px/1.5 "IBM Plex Sans Thai",Tahoma,sans-serif}
+header{background:#fff;position:sticky;top:0;z-index:5}
+header::after{content:'';display:block;height:4px;background:var(--air)}
+.hrow{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:10px 18px;flex-wrap:wrap}
+h1{margin:0;font-size:20px;color:var(--blue)}h1 span{color:var(--red)}
+.who{margin-left:auto;color:var(--soft);font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+nav{display:flex;gap:4px;max-width:1180px;margin:0 auto;padding:0 18px;overflow-x:auto}
+nav button{font:inherit;font-weight:600;border:0;background:none;color:var(--soft);padding:10px 14px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+nav button.on{color:var(--red);border-bottom-color:var(--red)}
+main{max-width:1180px;margin:0 auto;padding:18px}
+.panel{display:none}.panel.on{display:block}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.card h2{margin:0 0 10px;font-size:17px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}
+.kpi b{display:block;font-size:30px;line-height:1.15}.kpi span{color:var(--soft);font-size:13.5px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--soft);font-weight:600;font-size:13px}
+td:first-child{white-space:nowrap}
+tr.click{cursor:pointer}tr.click:hover{background:var(--tint)}
+.barcell{display:flex;align-items:center;gap:8px}
+.bar{height:10px;border-radius:5px;background:#9fb3e6;flex:none}
+.tag{font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;white-space:nowrap}
+.g-warn{background:#fff3cc;color:#7a5300}.g-stop{background:#fde6e7;color:var(--stop)}.g-off{background:#eceff5;color:var(--soft)}.g-ok{background:#e4f4e9;color:var(--ok)}
+.btn{font:inherit;font-size:14.5px;font-weight:600;min-height:40px;border-radius:10px;padding:6px 14px;border:1.5px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}.btn.blue{color:var(--blue);border-color:#b9c6ea}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn:focus-visible,nav button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #f2b705;outline-offset:2px}
+input,select,textarea{font:inherit;font-size:15px;min-height:40px;border-radius:9px;border:1.5px solid #ccd3e2;background:#fff;color:var(--ink);padding:6px 10px;width:100%}
+textarea{min-height:64px}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:600;color:var(--soft)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.form .w{grid-column:1/-1}
+.chk{display:flex;gap:8px;align-items:center;font-size:14.5px;color:var(--ink);font-weight:500}
+.chk input{width:20px;height:20px;min-height:0;flex:none}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.muted{color:var(--soft);font-size:13.5px}
+.hint{background:#f4f6fa;border-radius:10px;padding:10px 12px;font-size:13.5px;color:var(--soft)}
+.sheet{position:fixed;inset:0;background:rgba(16,23,42,.45);z-index:10;display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:30px 12px}
+.sheet.on{display:flex}
+.sheet .in{background:#fff;width:min(860px,100%);border-radius:16px;padding:20px}
+.sheet h3{margin:0 0 10px}
+.login{max-width:380px;margin:60px auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:12px}
+.err{color:var(--stop);font-size:14px;min-height:20px}
+.toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#1b2440;color:#fff;border-radius:12px;padding:10px 16px;z-index:20;display:none}
+.diff{font-size:13px;color:var(--soft)}.diff b{color:var(--ink);font-weight:600}
+.scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<header>
+<div class="hrow"><h1>SmartLabel <span>Check</span> · ผู้ดูแล</h1>
+<div class="who"><span id="who"></span><a class="btn blue" href="./" style="text-decoration:none;display:inline-flex;align-items:center">ไปหน้าสแกน</a><button class="btn" id="logout" hidden>ออกจากระบบ</button></div></div>
+<nav id="nav" hidden>
+<button class="on" data-p="stats">สถิติ</button><button data-p="rules">ตารางกฎ</button><button data-p="users">ผู้ใช้</button><button data-p="audit">ประวัติการแก้กฎ</button>
+</nav>
+</header>
+
+<main>
+<form class="login" id="loginForm" hidden>
+<h2 style="margin:0;font-size:19px">เข้าสู่ระบบผู้ดูแล</h2>
+<label class="f">อีเมล<input id="email" type="email" autocomplete="username" required></label>
+<label class="f">รหัสผ่าน<input id="pass" type="password" autocomplete="current-password" required></label>
+<div class="err" id="loginErr" role="alert"></div>
+<button class="btn red" type="submit" id="loginBtn">เข้าสู่ระบบ</button>
+</form>
+<div class="card" id="notAdmin" hidden><h2>บัญชีนี้ไม่ใช่ผู้ดูแล</h2><p class="muted">ขอให้ผู้ดูแลตั้งสิทธิ์ให้ในแท็บผู้ใช้ หรือกลับไปใช้<a href="./">หน้าสแกน</a></p></div>
+
+<!-- Stats -->
+<section class="panel" id="p-stats">
+<div class="tools"><label class="f" style="width:200px">ช่วงเวลา<select id="range"><option value="1">วันนี้</option><option value="7" selected>7 วันล่าสุด</option><option value="30">30 วันล่าสุด</option><option value="0">ทั้งหมด</option></select></label>
+<label class="f" style="width:240px">ที่ทำการ<select id="officeF"><option value="">ทุกที่ทำการ</option></select></label>
+<button class="btn" id="reload" style="align-self:flex-end">โหลดใหม่</button><button class="btn blue" id="csv" style="align-self:flex-end">ดาวน์โหลด CSV</button></div>
+<div class="kpis" id="kpis"></div>
+<div class="two">
+<div class="card"><h2>กฎที่เจอบ่อย</h2><div class="scroll"><table id="byRule"></table></div></div>
+<div class="card"><h2>ปลายทาง</h2><div class="scroll"><table id="byCountry"></table></div></div>
+<div class="card"><h2>รายวัน</h2><div class="scroll"><table id="byDay"></table></div></div>
+<div class="card"><h2>ที่ทำการ</h2><div class="scroll"><table id="byOffice"></table></div></div>
+</div>
+<p class="muted">นับจากพัสดุที่กดยืนยันรับฝากหรือปฏิเสธในแอป "แก้ก่อนรับฝาก" คือชิ้นที่ผลแรกเป็นเหลืองหรือแดง ซึ่งถ้าไม่มีระบบอาจถูกส่งออกไปทั้งที่ยังไม่ครบ</p>
+</section>
+
+<!-- Rules -->
+<section class="panel" id="p-rules">
+<div class="tools"><button class="btn red" id="newRule">+ เพิ่มกฎ</button><label class="chk"><input type="checkbox" id="showOff">แสดงกฎที่ปิดใช้งาน</label></div>
+<div class="card scroll"><table id="ruleTable"></table></div>
+</section>
+
+<!-- Users -->
+<section class="panel" id="p-users">
+<div class="hint" style="margin-bottom:12px">สร้างบัญชีใหม่ที่หน้า Supabase เมนู Authentication → Users → Add user (ติ๊ก Auto Confirm User) แล้วกลับมาตั้งชื่อ ที่ทำการ และสิทธิ์ที่นี่</div>
+<div class="card scroll"><table id="userTable"></table></div>
+</section>
+
+<!-- Audit -->
+<section class="panel" id="p-audit">
+<div class="card scroll"><table id="auditTable"></table></div>
+</section>
+</main>
+
+<!-- Rule editor -->
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="in">
+<h3 id="shT">แก้กฎ</h3>
+<div class="form">
+<label class="f">รหัสกฎ<input id="f_id" placeholder="เช่น R9" maxlength="12"></label>
+<label class="f">ลำดับ<input id="f_sort" type="number" step="1"></label>
+<label class="f">ระดับ<select id="f_level"><option value="warn">เหลือง · แก้ได้ทันที</option><option value="stop">แดง · หยุดก่อน</option></select></label>
+<label class="f">วิธีแก้<select id="f_fix"><option value="tick">พนักงานทำแล้วติ๊ก</option><option value="data">ต้องแก้ข้อมูล</option></select></label>
+<label class="f w">ใช้กับ (ข้อความที่แสดงในรายการกฎ)<input id="f_scope"></label>
+<label class="f w">สิ่งที่พนักงานต้องทำ<input id="f_title"></label>
+<label class="f w">เหตุผล (ใส่ {kw} แทนคำที่ตรวจพบ)<input id="f_reason"></label>
+<label class="f">ประเทศปลายทาง (คั่นด้วย , ว่าง = ทุกประเทศ, EU = 27 ประเทศ)<input id="f_countries" placeholder="US, EU"></label>
+<label class="f">ยกเว้นประเทศ<input id="f_exclude_countries"></label>
+<label class="f">บริการ (ว่าง = ทุกบริการ)<input id="f_services" placeholder="EMS, EPACKET, EPACKET_DDP, AIR, CP, CPP"></label>
+<label class="f">คำในชื่อสิ่งของ (ว่าง = ไม่ใช้เงื่อนไขนี้)<input id="f_keywords" placeholder="TOY, DOLL"></label>
+<div class="w hint">เงื่อนไขตรวจข้อมูล (ไม่บังคับ): ถ้าใส่ ระบบจะเตือนเฉพาะเมื่อข้อมูลไม่ผ่าน และแสดงข้อความ "ผ่าน" เมื่อครบ</div>
+<label class="chk"><input type="checkbox" id="f_require_value_gt0">มูลค่าต้องมากกว่า 0</label>
+<label class="chk"><input type="checkbox" id="f_forbid_company">ผู้รับต้องไม่ใช่บริษัท</label>
+<label class="f">สกุลเงินที่ต้องใช้<input id="f_require_currency" placeholder="USD"></label>
+<label class="f">Origin ที่ต้องเป็น<input id="f_require_origin" placeholder="TH"></label>
+<label class="f">มูลค่าไม่เกิน<input id="f_max_value" type="number" step="0.01"></label>
+<label class="f">สกุลเงินของเพดานมูลค่า<input id="f_max_value_currency" placeholder="EUR"></label>
+<label class="f">ประเภทที่ต้องเป็น<select id="f_require_category"><option value="">ไม่กำหนด</option><option value="gift">Gift</option><option value="merch">Merchandise</option><option value="doc">Documents</option><option value="sample">Sample</option><option value="other">Other</option></select></label>
+<label class="f">ข้อความเมื่อผ่าน<input id="f_ok_text"></label>
+<label class="f w">อ้างอิงบันทึกสั่งการ<input id="f_source" placeholder="เลขที่ / วันที่บันทึก"></label>
+<label class="chk w"><input type="checkbox" id="f_active">เปิดใช้งาน</label>
+</div>
+<div class="err" id="shErr" role="alert"></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn red" id="shSave">บันทึก</button><button class="btn" id="shCancel">ยกเลิก</button><button class="btn" id="shDel" style="margin-left:auto;color:var(--stop)">ลบกฎนี้</button></div>
+</div></div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=t=>{const x=$('toast');x.textContent=t;x.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>x.style.display='none',2800)};
+const CFG=window.SLC_CONFIG||{};
+const sb=window.supabase?window.supabase.createClient(CFG.url,CFG.key):null;
+const OUT={ok:'ผ่านทันที',fix:'แก้แล้วผ่าน',stop:'ปฏิเสธ'};
+const SVC={EMS:'EMS World',EPACKET:'ePacket',EPACKET_DDP:'ePacket DDP',AIR:'พัสดุทางอากาศ',CP:'Courier Post',CPP:'Courier Post Plus'};
+const dt=s=>new Date(s).toLocaleString('th-TH',{day:'numeric',month:'short',year:'2-digit',hour:'2-digit',minute:'2-digit'});
+let me=null,rules=[],scans=[],users=[];
+
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+ document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.p));
+ ({stats:loadStats,rules:loadRules,users:loadUsers,audit:loadAudit})[b.dataset.p]()}));
+
+/* ---------- login ---------- */
+async function start(user){
+ const {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();me=data;
+ $('loginForm').hidden=true;$('logout').hidden=false;$('who').textContent=(me&&(me.display_name||me.email))||user.email;
+ if(!me||me.role!=='admin'){$('notAdmin').hidden=false;document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));return}
+ $('nav').hidden=false;$('p-stats').classList.add('on');loadStats()}
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginBtn').disabled=true;$('loginErr').textContent='';
+ const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value});$('loginBtn').disabled=false;
+ if(error){$('loginErr').textContent=/invalid/i.test(error.message)?'อีเมลหรือรหัสผ่านไม่ถูกต้อง':error.message;return}start(data.user)});
+$('logout').addEventListener('click',async()=>{await sb.auth.signOut();location.reload()});
+
+/* ---------- stats ---------- */
+function table(el,head,rows,max){
+ el.innerHTML=`<tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>`+(rows.length?rows.map(r=>`<tr>${r.map((c,i)=>i===r.length-1&&max?`<td><div class="barcell"><div class="bar" style="width:${Math.max(3,Math.round(c/max*140))}px"></div>${c}</div></td>`:`<td>${c}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${head.length}" class="muted">ยังไม่มีข้อมูล</td></tr>`)}
+const countBy=(arr,f)=>{const m=new Map();arr.forEach(x=>[].concat(f(x)).forEach(k=>{if(k)m.set(k,(m.get(k)||0)+1)}));return[...m].sort((a,b)=>b[1]-a[1])};
+async function loadStats(){
+ const days=+$('range').value;let q=sb.from('scans').select('*').order('created_at',{ascending:false}).limit(10000);
+ if(days){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(days-1));q=q.gte('created_at',d.toISOString())}
+ const {data,error}=await q;if(error){toast('โหลดสถิติไม่ได้: '+error.message);return}
+ const offices=[...new Set(data.map(s=>s.office).filter(Boolean))].sort();const keep=$('officeF').value;
+ $('officeF').innerHTML='<option value="">ทุกที่ทำการ</option>'+offices.map(o=>`<option ${o===keep?'selected':''}>${esc(o)}</option>`).join('');
+ scans=$('officeF').value?data.filter(s=>s.office===$('officeF').value):data;
+ const n=scans.length,k=o=>scans.filter(s=>s.outcome===o).length,caught=scans.filter(s=>s.first_level&&s.first_level!=='ok').length;
+ $('kpis').innerHTML=[['ตรวจทั้งหมด',n,'var(--ink)'],['ผ่านทันที',k('ok'),'var(--ok)'],['แก้แล้วผ่าน',k('fix'),'#a06c00'],['ปฏิเสธ',k('stop'),'var(--stop)'],
+  ['แก้ก่อนรับฝาก',n?Math.round(caught/n*100)+'%':'—','var(--blue)']].map(x=>`<div class="kpi"><b style="color:${x[2]}">${x[1]}</b><span>${x[0]}</span></div>`).join('');
+ const br=countBy(scans,s=>s.rule_ids||[]);table($('byRule'),['กฎ','ครั้ง'],br.map(([r,c])=>[esc(r),c]),br[0]&&br[0][1]);
+ const bc=countBy(scans,s=>s.country);table($('byCountry'),['ปลายทาง','ชิ้น'],bc.map(([r,c])=>[esc(r),c]),bc[0]&&bc[0][1]);
+ const bo=countBy(scans,s=>s.office||'(ไม่ระบุ)');table($('byOffice'),['ที่ทำการ','ชิ้น'],bo.map(([r,c])=>[esc(r),c]),bo[0]&&bo[0][1]);
+ const days2=new Map();scans.forEach(s=>{const d=new Date(s.created_at).toLocaleDateString('sv-SE');const v=days2.get(d)||{n:0,ok:0,fix:0,stop:0};v.n++;v[s.outcome]=(v[s.outcome]||0)+1;days2.set(d,v)});
+ const dr=[...days2].sort((a,b)=>b[0].localeCompare(a[0])),dm=Math.max(0,...dr.map(d=>d[1].n));
+ table($('byDay'),['วันที่','ผ่าน','แก้แล้วผ่าน','ปฏิเสธ','รวม'],dr.map(([d,v])=>[new Date(d).toLocaleDateString('th-TH',{day:'numeric',month:'short'}),v.ok||0,v.fix||0,v.stop||0,v.n]),dm)}
+$('range').addEventListener('change',loadStats);$('officeF').addEventListener('change',loadStats);$('reload').addEventListener('click',loadStats);
+$('csv').addEventListener('click',()=>{const cols=['created_at','office','country','service','first_level','outcome','rule_ids','source'];
+ const q=v=>'"'+String(Array.isArray(v)?v.join(' '):v??'').replace(/"/g,'""')+'"';
+ const csv='﻿'+cols.join(',')+'\n'+scans.map(s=>cols.map(c=>q(s[c])).join(',')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='smartlabel-scans.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)});
+
+/* ---------- rules ---------- */
+async function loadRules(){const {data,error}=await sb.from('rules').select('*').order('sort').order('id');if(error){toast('โหลดกฎไม่ได้: '+error.message);return}rules=data;drawRules()}
+function drawRules(){const show=$('showOff').checked;const list=rules.filter(r=>show||r.active);
+ $('ruleTable').innerHTML='<tr><th>รหัส</th><th>ระดับ</th><th>ใช้กับ</th><th>สิ่งที่ต้องทำ</th><th>แก้ล่าสุด</th></tr>'+list.map(r=>`<tr class="click" data-id="${esc(r.id)}" tabindex="0"><td><b>${esc(r.id)}</b></td><td><span class="tag ${!r.active?'g-off':r.level==='stop'?'g-stop':'g-warn'}">${!r.active?'ปิดอยู่':r.level==='stop'?'แดง':'เหลือง'}</span></td><td>${esc(r.scope)}</td><td>${esc(r.title)}</td><td class="muted">${dt(r.updated_at)}</td></tr>`).join('')}
+$('showOff').addEventListener('change',drawRules);
+$('ruleTable').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(tr)openRule(rules.find(r=>r.id===tr.dataset.id))});
+$('ruleTable').addEventListener('keydown',e=>{if(e.key==='Enter'){const tr=e.target.closest('tr[data-id]');if(tr)openRule(rules.find(r=>r.id===tr.dataset.id))}});
+$('newRule').addEventListener('click',()=>openRule(null));
+const TXT=['id','sort','level','fix','scope','title','reason','require_currency','require_origin','max_value','max_value_currency','require_category','ok_text','source'];
+const ARR=['countries','exclude_countries','services','keywords'],BOOL=['require_value_gt0','forbid_company','active'];
+let editing=null;
+function openRule(r){editing=r;const d=r||{level:'warn',fix:'tick',active:true,sort:(Math.max(0,...rules.map(x=>x.sort))+10)};
+ $('shT').textContent=r?'แก้กฎ '+r.id:'เพิ่มกฎใหม่';$('f_id').disabled=!!r;$('shDel').hidden=!r;$('shErr').textContent='';
+ TXT.forEach(k=>$('f_'+k).value=d[k]??'');ARR.forEach(k=>$('f_'+k).value=(d[k]||[]).join(', '));BOOL.forEach(k=>$('f_'+k).checked=!!d[k]);
+ $('sheet').classList.add('on');(r?$('f_title'):$('f_id')).focus()}
+const close=()=>$('sheet').classList.remove('on');
+$('shCancel').addEventListener('click',close);document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+$('shSave').addEventListener('click',async()=>{
+ const row={};TXT.forEach(k=>{const v=$('f_'+k).value.trim();row[k]=v===''?null:v});
+ ARR.forEach(k=>row[k]=$('f_'+k).value.split(',').map(s=>s.trim().toUpperCase()).filter(Boolean));BOOL.forEach(k=>row[k]=$('f_'+k).checked);
+ row.id=(row.id||'').toUpperCase();row.sort=row.sort==null?100:parseInt(row.sort,10);row.max_value=row.max_value==null?null:parseFloat(row.max_value);
+ ['require_currency','require_origin','max_value_currency'].forEach(k=>{if(row[k])row[k]=row[k].toUpperCase()});
+ ['scope','reason','ok_text','source'].forEach(k=>{if(row[k]==null)row[k]=''});
+ if(!row.id||!row.title){$('shErr').textContent='ต้องมีรหัสกฎและสิ่งที่พนักงานต้องทำ';return}
+ $('shSave').disabled=true;
+ const {error}=editing?await sb.from('rules').update(row).eq('id',editing.id):await sb.from('rules').insert(row);
+ $('shSave').disabled=false;
+ if(error){$('shErr').textContent=/duplicate/i.test(error.message)?'มีรหัสกฎนี้แล้ว':'บันทึกไม่ได้: '+error.message;return}
+ close();toast('บันทึกกฎ '+row.id+' แล้ว ทุกเครื่องจะใช้กฎใหม่เมื่อเปิดแอปครั้งถัดไป');loadRules()});
+$('shDel').addEventListener('click',async()=>{if(!editing)return;
+ if($('shDel').dataset.confirm!==editing.id){$('shDel').dataset.confirm=editing.id;$('shDel').textContent='กดอีกครั้งเพื่อยืนยันการลบ';setTimeout(()=>{$('shDel').dataset.confirm='';$('shDel').textContent='ลบกฎนี้'},4000);return}
+ const {error}=await sb.from('rules').delete().eq('id',editing.id);$('shDel').dataset.confirm='';$('shDel').textContent='ลบกฎนี้';
+ if(error){$('shErr').textContent='ลบไม่ได้: '+error.message;return}close();toast('ลบกฎ '+editing.id+' แล้ว');loadRules()});
+
+/* ---------- users ---------- */
+async function loadUsers(){const {data,error}=await sb.from('profiles').select('*').order('created_at');if(error){toast('โหลดผู้ใช้ไม่ได้: '+error.message);return}users=data;
+ $('userTable').innerHTML='<tr><th>อีเมล</th><th>ชื่อที่แสดง</th><th>ที่ทำการ</th><th>สิทธิ์</th><th></th></tr>'+users.map(u=>`<tr data-id="${u.id}"><td>${esc(u.email)}</td>
+ <td><input data-k="display_name" value="${esc(u.display_name)}" aria-label="ชื่อที่แสดงของ ${esc(u.email)}"></td><td><input data-k="office" value="${esc(u.office)}" aria-label="ที่ทำการของ ${esc(u.email)}"></td>
+ <td><select data-k="role" aria-label="สิทธิ์ของ ${esc(u.email)}"><option value="staff" ${u.role==='staff'?'selected':''}>พนักงาน</option><option value="admin" ${u.role==='admin'?'selected':''}>ผู้ดูแล</option></select></td>
+ <td><button class="btn blue" data-save>บันทึก</button></td></tr>`).join('')}
+$('userTable').addEventListener('click',async e=>{if(!e.target.matches('[data-save]'))return;const tr=e.target.closest('tr'),row={};
+ tr.querySelectorAll('[data-k]').forEach(i=>row[i.dataset.k]=i.value.trim());
+ if(tr.dataset.id===me.id&&row.role!=='admin'){toast('เปลี่ยนสิทธิ์ของตัวเองไม่ได้ ป้องกันไม่ให้ไม่มีผู้ดูแลเหลือ');return}
+ const {error}=await sb.from('profiles').update(row).eq('id',tr.dataset.id);toast(error?'บันทึกไม่ได้: '+error.message:'บันทึกแล้ว')});
+
+/* ---------- audit ---------- */
+async function loadAudit(){const {data,error}=await sb.from('rule_audit').select('*').order('changed_at',{ascending:false}).limit(200);if(error){toast('โหลดประวัติไม่ได้: '+error.message);return}
+ const A={insert:'เพิ่ม',update:'แก้',delete:'ลบ'},skip=['updated_at','updated_by'];
+ $('auditTable').innerHTML='<tr><th>เวลา</th><th>ผู้แก้</th><th>การกระทำ</th><th>กฎ</th><th>สิ่งที่เปลี่ยน</th></tr>'+data.map(a=>{
+  let diff='';if(a.action==='update'&&a.old_row&&a.new_row){diff=Object.keys(a.new_row).filter(k=>!skip.includes(k)&&JSON.stringify(a.old_row[k])!==JSON.stringify(a.new_row[k]))
+   .map(k=>`<div><b>${esc(k)}</b>: ${esc(JSON.stringify(a.old_row[k]))} → ${esc(JSON.stringify(a.new_row[k]))}</div>`).join('')}
+  else if(a.action==='insert')diff=esc((a.new_row||{}).title||'');else diff=esc((a.old_row||{}).title||'');
+  return `<tr><td class="muted">${dt(a.changed_at)}</td><td>${esc(a.changed_by_email||'ระบบ')}</td><td>${A[a.action]||a.action}</td><td><b>${esc(a.rule_id)}</b></td><td class="diff">${diff}</td></tr>`}).join('')}
+
+(async()=>{if(!sb){$('loginForm').hidden=false;$('loginErr').textContent='เชื่อมต่อระบบไม่ได้';return}
+ const {data}=await sb.auth.getSession();if(data&&data.session)start(data.session.user);else $('loginForm').hidden=false})();
+}
+</script>
+</body>
+</html>

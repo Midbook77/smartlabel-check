@@ -17,6 +17,7 @@
 :root{color-scheme:light;--red:#d71920;--red2:#b5121a;--blue:#1a3a8f;--ink:#1b2440;--soft:#5d6781;--line:#e1e5ee;--tint:#f4f6fa;
 --ok:#1e7b3c;--warn:#f2b705;--warnInk:#5a3d00;--stop:#c8161d;--air:repeating-linear-gradient(135deg,#d71920 0 10px,#fff 10px 16px,#1a3a8f 16px 26px,#fff 26px 32px)}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%}
 body{background:#e9edf4;color:var(--ink);font:16px/1.5 "IBM Plex Sans Thai",Tahoma,sans-serif;overflow-x:clip}
 .app{max-width:480px;margin:0 auto;min-height:100%;background:#fff;display:flex;flex-direction:column;box-shadow:0 0 40px rgba(26,58,143,.12);position:relative}
@@ -102,6 +103,15 @@ input,select{font:inherit;font-size:16px;min-height:46px;border-radius:10px;bord
 .chk{display:flex;gap:10px;align-items:center;font-size:15px;min-height:44px}
 .chk input{width:22px;height:22px;min-height:0;flex:none}
 .toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:#1b2440;color:#fff;border-radius:12px;padding:10px 16px;font-size:14.5px;z-index:20;display:none;max-width:90%}
+#s-login{padding:28px 18px 40px}
+#s-login h2{margin:6px 0 4px;font-size:24px;color:var(--blue)}#s-login h2 span{color:var(--red)}
+#s-login p{color:var(--soft);font-size:14.5px;margin:0 0 16px}
+.login{display:flex;flex-direction:column;gap:12px}
+.err{color:var(--stop);font-size:14px;min-height:20px}
+body.out .tabs,body.out .demo{display:none}
+.acct{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px;display:flex;flex-direction:column;gap:8px}
+.acct .r{display:flex;gap:8px;flex-wrap:wrap}.acct .r .btn{flex:1}
+.acct a.btn{text-decoration:none;text-align:center;display:flex;align-items:center;justify-content:center}
 @media(prefers-reduced-motion:reduce){.vf.busy .scanline{animation:none;top:50%}}
 </style>
 </head>
@@ -110,14 +120,26 @@ input,select{font:inherit;font-size:16px;min-height:46px;border-radius:10px;bord
 <header class="bar">
 <div class="row">
 <div class="logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/><circle cx="18" cy="17" r="4" fill="#d71920" stroke="#fff"/><path d="M16.3 17l1.2 1.2 2.2-2.4"/></svg></div>
-<div><h1>SmartLabel <span>Check</span></h1><small>เคาน์เตอร์ 2 · ที่ทำการนำร่อง</small></div>
-<div class="pill"><span class="dot"></span>กฎ v2569.11</div>
+<div><h1>SmartLabel <span>Check</span></h1><small id="who">กำลังเชื่อมต่อ…</small></div>
+<div class="pill" id="ver"><span class="dot"></span>ออนไลน์</div>
 </div>
-<div class="demo" id="demoBar">โหมดสาธิต · ข้อมูลพัสดุและกฎเป็นตัวอย่าง ไม่ใช่ระบบจริง</div>
+<div class="demo" id="demoBar">ต้นแบบทดลอง · ใช้ข้อมูลสมมติเท่านั้น ห้ามใช้ข้อมูลลูกค้าจริง</div>
 </header>
 
+<!-- Login -->
+<section class="screen" id="s-login" aria-label="เข้าสู่ระบบ">
+<h2>SmartLabel <span>Check</span></h2>
+<p>เข้าสู่ระบบด้วยบัญชีที่ผู้ดูแลสร้างให้</p>
+<form class="login" id="loginForm">
+<label class="f">อีเมล<input id="email" type="email" autocomplete="username" required></label>
+<label class="f">รหัสผ่าน<input id="pass" type="password" autocomplete="current-password" required></label>
+<div class="err" id="loginErr" role="alert"></div>
+<button class="btn red" id="loginBtn" type="submit" style="min-height:52px">เข้าสู่ระบบ</button>
+</form>
+</section>
+
 <!-- Scan -->
-<section class="screen on" id="s-scan" aria-label="สแกน">
+<section class="screen" id="s-scan" aria-label="สแกน">
 <div class="vf" id="vf">
 <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
 <div class="hint" id="vfIn">ถ่ายทีละใบ ให้บาร์โค้ดและข้อความอยู่ในกรอบ<br><small style="opacity:.8">ตั้งให้ตรง · ระวังแสงสะท้อนจากเทป</small></div>
@@ -153,8 +175,10 @@ input,select{font:inherit;font-size:16px;min-height:46px;border-radius:10px;bord
 
 <!-- Rules -->
 <section class="screen" id="s-rules" aria-label="กฎ">
-<div class="sec" style="margin-top:4px">ตารางกฎ v2569.11 · ผู้ดูแล: ฝ่ายบริการธุรกิจระหว่างประเทศ</div>
-<p class="muted" style="font-size:14px;color:var(--soft);margin:0 2px 12px">ระบบตัดสินจากตารางนี้เท่านั้น ทุกผลบอกได้ว่ามาจากกฎข้อไหน ตัวอย่างย่อสำหรับสาธิต</p>
+<div class="acct"><div><b id="acName">—</b><br><small style="color:var(--soft)" id="acInfo"></small></div>
+<div class="r"><a class="btn blue" id="adminLink" href="admin.html" hidden>หน้าผู้ดูแล</a><button class="btn" id="logout">ออกจากระบบ</button></div></div>
+<div class="sec" style="margin-top:4px" id="rulesHead">ตารางกฎ · ผู้ดูแล: ฝ่ายบริการธุรกิจระหว่างประเทศ</div>
+<p class="muted" style="font-size:14px;color:var(--soft);margin:0 2px 12px">ระบบตัดสินจากตารางนี้เท่านั้น ทุกผลบอกได้ว่ามาจากกฎข้อไหน</p>
 <div id="rules"></div>
 </section>
 
@@ -184,6 +208,8 @@ input,select{font:inherit;font-size:16px;min-height:46px;border-radius:10px;bord
 </div></div>
 <div class="toast" id="toast" role="status"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
 <script src="lib/tesseract.min.js"></script>
 <script>
 {
@@ -207,30 +233,29 @@ const KW={cpsc:['TOY','DOLL','FIGURE','BABY','DIAPER','KIDS','CHILD','INFANT','P
  eudr:['RUBBER','PALM','WOOD','WOODEN','COFFEE','COCOA','CHOCOLATE','BEEF','LEATHER','FURNITURE'],dg:['LITHIUM','BATTERY','POWER BANK','POWERBANK','PERFUME','LIGHTER','AEROSOL'],ban:['CANNABIS','MARIJUANA','KRATOM']};
 const has=(t,l)=>l.filter(k=>t.includes(k));
 const W=(t,r,fix)=>({lv:'warn',t,r,fix}),S=(t,r)=>({lv:'stop',t,r}),O=t=>({lv:'ok',t});
-const needsCC=d=>!CCKC.includes(d.c)&&((d.s==='EPACKET'&&d.c==='US')||['EPACKET_DDP','CP','CPP'].includes(d.s));
-
-/* fix: 'tick' = staff confirms on the parcel; 'data' = must change the data (edit) */
-const RULES=[
- {id:'R1',scope:'GB DE CH FR IT AU JP · ทุกบริการ',what:'ประทับ Content Checked + Known Customer และพนักงานลงนาม',lv:'warn',
-  check:d=>CCKC.includes(d.c)?W('ประทับ Content Checked + Known Customer และลงนาม',`ปลายทาง${NAME[d.c]}เปิดตรวจทุกบริการ`,'tick'):null},
- {id:'R2',scope:'ePacket ไปสหรัฐฯ · ePacket DDP · Courier Post · Courier Post Plus',what:'ประทับ Content Checked (ไม่ต้องลงนาม)',lv:'warn',
-  check:d=>needsCC(d)?W('ประทับตรา Content Checked','บริการนี้ต้องเปิดตรวจสิ่งของ','tick'):null},
- {id:'R3',scope:'สหรัฐอเมริกา',what:'มูลค่าต้องไม่เป็น 0 · ระบุเป็น USD · origin ต้องเป็น TH',lv:'warn',
-  check:d=>{if(d.c!=='US')return null;const p=[];if(!(d.v>0))p.push('มูลค่าเป็น 0');if(d.cur!=='USD')p.push('สกุลเงินต้องเป็น USD');if(d.o!=='TH')p.push('origin ต้องเป็น TH');
-   return p.length?W('แก้ข้อมูล: '+p.join(' · '),'ปลายทางคำนวณภาษีจากมูลค่าจริง','data'):O('มูลค่า สกุลเงิน และ origin ถูกต้อง')}},
- {id:'R4',scope:'สหรัฐอเมริกา (Entry Type 13)',what:'ของเด็ก/ของเล่นต้องมีข้อมูล CPSC · อาหาร/ยาต้องมีข้อมูล FDA',lv:'warn',
-  check:d=>{if(d.c!=='US')return null;const a=has(d.it,KW.cpsc),b=has(d.it,KW.fda);if(!a.length&&!b.length)return null;
-   return W(`ขอข้อมูล${a.length?' CPSC':''}${a.length&&b.length?' และ':''}${b.length?' FDA':''} จากลูกค้า`,`พบ ${[...a,...b].join(', ')}: รหัสสินค้า วันและสถานที่ผลิต ผลทดสอบ`,'tick')}},
- {id:'R5',scope:'สมาชิก EU 27 ประเทศ',what:'ต้องกรอก PID (Courier Post Plus กรอก "0" ทุกช่อง)',lv:'warn',
-  check:d=>EU.includes(d.c)?W('กรอก PID ใน Dpost Inter',d.s==='CPP'?'Courier Post Plus: เลือกตัวเลือกแรก กรอก "0" ทุกช่อง':'ปลายทางสมาชิก EU บังคับข้อมูล PID','tick'):null},
- {id:'R6',scope:'ePacket ไปสมาชิก EU',what:'บุคคลถึงบุคคล · มูลค่าไม่เกิน 45 EUR · เป็นของขวัญเท่านั้น',lv:'stop',
-  check:d=>{if(!(EU.includes(d.c)&&d.s==='EPACKET'))return null;const p=[];if(d.co)p.push('ผู้รับเป็นบริษัท');if(d.cur==='EUR'&&d.v>45)p.push(`มูลค่า ${d.v} EUR เกิน 45`);if(d.cat!=='gift')p.push('ไม่ใช่ของขวัญ');
-   return p.length?S('ส่ง ePacket ไม่ได้: '+p.join(' · '),'แนะนำ ePacket DDP หรือ Courier Post Plus'):O('เข้าเงื่อนไข ePacket EU')}},
- {id:'R7',scope:'สมาชิก EU 27 ประเทศ (EUDR)',what:'ยาง ปาล์ม ไม้ กาแฟ โกโก้ เนื้อ/หนังวัว ต้องมีเลข Due Diligence',lv:'warn',
-  check:d=>{if(!EU.includes(d.c))return null;const a=has(d.it,KW.eudr);return a.length?W('ขอเลข Due Diligence จากลูกค้า',`พบ ${a.join(', ')} อยู่ในกฎ EUDR`,'tick'):null}},
- {id:'R8',scope:'ทุกปลายทาง (ตัวอย่าง)',what:'สิ่งของต้องกำกัด เช่น แบตเตอรี่ลิเธียม · สิ่งของต้องห้าม',lv:'stop',
-  check:d=>{const b=has(d.it,KW.ban),g=has(d.it,KW.dg);if(b.length)return S('สิ่งของต้องห้าม: ปฏิเสธการรับฝาก','พบ '+b.join(', '));
-   if(g.length)return S('สิ่งของต้องกำกัด: สอบถามผู้ฝากอีกครั้ง','พบ '+g.join(', ')+' ตรวจเงื่อนไขสินค้าอันตราย');return null}}];
+const CATN={gift:'Gift',merch:'Merchandise',doc:'Documents',sample:'Sample',other:'Other'};
+const expand=l=>(l||[]).flatMap(x=>x==='EU'?EU:[x]);
+/* Rules come from the database (table public.rules). Each row is read the same way:
+   where it applies (countries, services, keywords), then optional field checks. */
+let RULES=[];
+function runRule(r,d){
+ if((r.countries||[]).length&&!expand(r.countries).includes(d.c))return null;
+ if(expand(r.exclude_countries).includes(d.c))return null;
+ if((r.services||[]).length&&!r.services.includes(d.s))return null;
+ let kw=[];if((r.keywords||[]).length){kw=has(d.it,r.keywords.map(k=>String(k).toUpperCase()));if(!kw.length)return null}
+ const reason=(r.reason||'').replace('{kw}',kw.join(', '));
+ const checks=r.require_value_gt0||r.require_currency||r.require_origin||r.max_value!=null||r.require_category||r.forbid_company;
+ let t=r.title;
+ if(checks){const p=[];
+  if(r.forbid_company&&d.co)p.push('ผู้รับเป็นบริษัท');
+  if(r.max_value!=null&&(!r.max_value_currency||d.cur===r.max_value_currency)&&d.v>+r.max_value)p.push(`มูลค่า ${d.v} ${d.cur} เกิน ${r.max_value}`);
+  if(r.require_category&&d.cat!==r.require_category)p.push('ประเภทไม่ใช่ '+(CATN[r.require_category]||r.require_category));
+  if(r.require_value_gt0&&!(d.v>0))p.push('มูลค่าเป็น 0');
+  if(r.require_currency&&d.cur!==r.require_currency)p.push('สกุลเงินต้องเป็น '+r.require_currency);
+  if(r.require_origin&&d.o!==r.require_origin)p.push('origin ต้องเป็น '+r.require_origin);
+  if(!p.length)return r.ok_text?O(r.ok_text):null;
+  t+=': '+p.join(' · ')}
+ return r.level==='stop'?S(t,reason):W(t,reason,r.fix||'tick')}
 
 /* ---------- state ---------- */
 let cur=null;const done=new Set();let hist=[];
@@ -242,7 +267,7 @@ function go(s){document.querySelectorAll('.screen').forEach(e=>e.classList.toggl
  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.s===(s==='result'?'scan':s)));window.scrollTo(0,0)}
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{if(t.dataset.s==='scan'&&cur)go('result');else go(t.dataset.s);if(t.dataset.s==='hist')drawHist()}));
 
-function evalp(d){const r=RULES.map(x=>{const y=x.check(d);return y&&{...y,id:x.id}}).filter(Boolean);const rank={stop:0,warn:1,ok:2};return r.sort((a,b)=>rank[a.lv]-rank[b.lv])}
+function evalp(d){const r=RULES.map(x=>{const y=runRule(x,d);return y&&{...y,id:x.id}}).filter(Boolean);const rank={stop:0,warn:1,ok:2};return r.sort((a,b)=>rank[a.lv]-rank[b.lv])}
 function drawResult(){
  const d=cur,res=evalp(d);
  if(d.src==='photo'){const CN={gift:'Gift',merch:'Merchandise',doc:'Documents',sample:'Commercial Sample',other:'Other'};res.splice(res.findIndex(x=>x.lv==='ok')<0?res.length:res.findIndex(x=>x.lv==='ok'),0,{lv:'warn',fix:'tick',id:'CN22',t:`ตรวจช่องที่ติ๊กบน CN22 ว่าเป็น ${CN[d.cat]}`,r:'ระบบอ่านช่องติ๊กจากภาพไม่ได้ ช่องนี้ใช้ตัดสินเงื่อนไขบางบริการ'})}
@@ -262,7 +287,7 @@ function drawResult(){
   good.map(x=>`<li class="done"><span class="ico i-ok">✓</span><div><div class="t">${esc(x.t)}</div><small>กฎ ${x.id}</small></div></li>`).join('')||
   `<li class="done"><span class="ico i-ok">✓</span><div><div class="t">ไม่พบเงื่อนไขพิเศษสำหรับปลายทางและบริการนี้</div><small>ตรวจตามขั้นตอนปกติ</small></div></li>`;
  $('done').disabled=lv!=='ok';$('done').textContent=lv==='ok'?'ยืนยันรับฝาก':lv==='stop'?'รับฝากไม่ได้':'ทำให้ครบก่อน';
- cur.firstLv=cur.firstLv||lv;
+ if(!cur.firstLv){cur.firstLv=lv;cur.firstIds=res.filter(x=>x.lv!=='ok').map(x=>x.id)}
 }
 $('todo').addEventListener('change',e=>{const id=e.target.dataset.id;if(!id)return;e.target.checked?done.add(id):done.delete(id);drawResult()});
 $('todo').addEventListener('click',e=>{const a=e.target.dataset&&e.target.dataset.a;if(a==='edit')openSheet('แก้ข้อมูล หรือเปลี่ยนบริการ');if(a==='reject')finish('stop')});
@@ -271,6 +296,7 @@ $('back').addEventListener('click',()=>{cur=null;done.clear();resetVf();go('scan
 $('done').addEventListener('click',()=>finish(cur.firstLv==='ok'?'ok':'fix'));
 function finish(k){
  hist.unshift({t:new Date().toTimeString().slice(0,5),trk:cur.trk||'—',c:cur.c,s:cur.s,k});save();
+ logScan({office:me.office||'',country:cur.c,service:cur.s,first_level:cur.firstLv||null,outcome:k,rule_ids:cur.firstIds||[],source:cur.via||'manual'});
  toast(k==='stop'?'บันทึก: ปฏิเสธรับฝาก':'บันทึก: รับฝากแล้ว '+(cur.trk||''));
  cur=null;done.clear();resetVf();drawStats();go('scan');
 }
@@ -279,7 +305,7 @@ function drawStats(){const today=hist,n=k=>today.filter(h=>h.k===k).length;
   .map(s=>`<div class="stat"><b style="color:${s[2]}">${s[1]}</b><span>${s[0]}</span></div>`).join('')}
 function drawHist(){const L={ok:['ผ่าน','g-ok'],fix:['แก้แล้วผ่าน','g-fix'],stop:['ปฏิเสธ','g-stop']};
  $('hist').innerHTML=hist.length?hist.map(h=>`<li><div><b>${esc(h.trk)}</b><br><small>${esc(h.t)} น. · ${esc(NAME[h.c]||h.c)} · ${esc(SVC[h.s]||h.s)}</small></div><span class="tag ${L[h.k][1]}">${L[h.k][0]}</span></li>`).join(''):'<li class="empty" style="display:block;border:0">ยังไม่มีพัสดุที่ตรวจวันนี้</li>'}
-$('rules').innerHTML=RULES.map(r=>`<div class="rule"><div class="h"><span>${r.id} · ${esc(r.scope)}</span><span class="tag ${r.lv==='stop'?'g-stop':'g-fix'}">${r.lv==='stop'?'แดง':'เหลือง'}</span></div><p>${esc(r.what)}</p></div>`).join('');
+function drawRules(){$('rules').innerHTML=RULES.map(r=>`<div class="rule"><div class="h"><span>${esc(r.id)} · ${esc(r.scope)}</span><span class="tag ${r.level==='stop'?'g-stop':'g-fix'}">${r.level==='stop'?'แดง':'เหลือง'}</span></div><p>${esc(r.title)}${r.reason?' · '+esc(r.reason.replace('{kw}','…')):''}</p></div>`).join('')||'<p class="empty">ยังไม่มีกฎในระบบ</p>'}
 
 /* ---------- edit sheet ---------- */
 $('country').innerHTML='<option value="">— เลือก —</option>'+COUNTRIES.map(c=>`<option value="${c[0]}">${esc(c[1])}</option>`).join('');
@@ -296,7 +322,7 @@ $('shOk').addEventListener('click',()=>{
  const d={trk:$('trk').value.trim().toUpperCase(),c:$('country').value,s:$('service').value,items:$('items').value.trim().toUpperCase(),v:parseFloat($('value').value),
   cur:$('currency').value,o:$('origin').value.trim().toUpperCase(),cat:$('category').value,co:$('company').checked};
  if(!d.c||!d.s){$('shNote').textContent='กรุณาเลือกประเทศปลายทางและบริการ';return}
- d.it=' '+d.items+' ';const first=cur&&cur.firstLv;if(cur){d.src=cur.src;d.hs=cur.hs}cur=d;if(first)cur.firstLv=first;closeSheet();drawResult();go('result')});
+ d.it=' '+d.items+' ';const first=cur&&cur.firstLv,ids=cur&&cur.firstIds;d.via=(cur&&cur.via)||'manual';if(cur){d.src=cur.src;d.hs=cur.hs}cur=d;if(first){cur.firstLv=first;cur.firstIds=ids}closeSheet();drawResult();go('result')});
 $('manual').addEventListener('click',()=>{cur=null;done.clear();openSheet('กรอกข้อมูลจากจ่าหน้า')});
 
 /* ---------- tracking number (UPU S10 check digit) ---------- */
@@ -345,7 +371,7 @@ function resetVf(){const d=document.createElement('div');d.className='hint';d.id
 $('samples').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const s=SAMPLES[+b.dataset.i];
  const m=document.createElement('div');m.className='mini';m.innerHTML=s.rows.map(r=>`<div><b>${esc(r[0])}</b>${esc(r[1])}</div>`).join('');setVf(m);
  $('vf').classList.add('busy');$('status').textContent='กำลังอ่านจ่าหน้า…';
- setTimeout(()=>{$('vf').classList.remove('busy');cur=parse(s.rows.map(r=>r[0]+' '+r[1]).join('\n'));if(s.dp)cur.src='photo';done.clear();
+ setTimeout(()=>{$('vf').classList.remove('busy');cur=parse(s.rows.map(r=>r[0]+' '+r[1]).join('\n'));if(s.dp)cur.src='photo';cur.via='sample';done.clear();
   if(!cur.s){$('status').textContent='จ่าหน้าไม่ได้ระบุชื่อบริการ';openSheet('จ่าหน้า Dpost Inter ไม่พิมพ์ชื่อบริการ เลือกบริการให้ระบบ')}else{drawResult();go('result')}},1200)});
 
 /* ---------- photo: OCR on the device when the reader files are installed ---------- */
@@ -377,15 +403,55 @@ async function onPhoto(e){const f=e.target.files&&e.target.files[0];if(!f)return
     const {data}=await w.recognize(src);const q=parse(data.text||'');const sc=(q.c?2:0)+(q.trk?2:0)+(q.items?1:0)+(q.v>0?1:0);
     if(sc>(p.sc||0)){p={...q,trk:trk||q.trk,sc}}if(q.c&&(q.trk||trk))break}
   }
-  p.src='photo';cur=p;const sec=((performance.now()-t0)/1000).toFixed(1);
+  p.src='photo';p.via='photo';cur=p;const sec=((performance.now()-t0)/1000).toFixed(1);
   $('status').textContent=(p.trk?'เลขพัสดุ '+p.trk+(trk?' (บาร์โค้ด)':' (จากข้อความ ตรวจเลขท้ายแล้ว)'):'อ่านเลขพัสดุไม่ได้')+` · ${sec} วินาที`;
   if(!window.Tesseract)openSheet((trk?'ได้เลขพัสดุจากบาร์โค้ดแล้ว ':'')+'กรอกข้อมูลที่เหลือจากรูป (เวอร์ชันติดตั้งจะอ่านข้อความให้)');
   else if(!p.c||!p.s)openSheet('ระบบอ่านไม่ครบ ตรวจและเติมข้อมูล เช่น บริการ');else{drawResult();go('result')}
  }catch(err){$('status').textContent='อ่านภาพไม่สำเร็จ กรอกข้อมูลเองได้';openSheet('กรอกข้อมูลจากรูป')}
  finally{$('vf').classList.remove('busy');e.target.value='';setTimeout(()=>URL.revokeObjectURL(url),60000)}}
 $('photo').addEventListener('change',onPhoto);$('gallery').addEventListener('change',onPhoto);
-if('serviceWorker' in navigator&&window.Tesseract){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(err){}}
+if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(err){}}
+
+/* ---------- online: login, rules and scan log in Supabase ---------- */
+const CFG=window.SLC_CONFIG||{};
+const sb=window.supabase&&CFG.url?window.supabase.createClient(CFG.url,CFG.key):null;
+let me={};
+const thDate=s=>{try{return new Date(s).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'})}catch(e){return ''}};
+function showLogin(msg){document.body.classList.add('out');$('who').textContent='ยังไม่ได้เข้าสู่ระบบ';$('loginErr').textContent=msg||'';go('login')}
+async function loadRules(){
+ const {data,error}=await sb.from('rules').select('*').eq('active',true).order('sort').order('id');
+ if(error||!data){
+  try{RULES=JSON.parse(localStorage.getItem('slc_rules')||'[]')}catch(e){RULES=[]}
+  $('ver').innerHTML='<span class="dot" style="background:#c98a00"></span>ใช้กฎที่บันทึกไว้';toast('โหลดกฎล่าสุดไม่ได้ ใช้กฎที่บันทึกไว้ในเครื่อง');
+ }else{
+  RULES=data;try{localStorage.setItem('slc_rules',JSON.stringify(data))}catch(e){}
+  const last=data.reduce((m,r)=>r.updated_at>m?r.updated_at:m,'');
+  $('ver').innerHTML=`<span class="dot"></span>กฎ ${data.length} ข้อ`;$('rulesHead').textContent=`ตารางกฎ ${data.length} ข้อ · อัปเดต ${thDate(last)} · ผู้ดูแล: ฝ่ายบริการธุรกิจระหว่างประเทศ`;
+ }
+ drawRules()}
+async function startSession(user){
+ const {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();
+ me=data||{email:user.email,display_name:user.email,role:'staff',office:''};
+ $('who').textContent=`${me.display_name||me.email}${me.office?' · '+me.office:''}`;
+ $('acName').textContent=me.display_name||me.email;
+ $('acInfo').textContent=`${me.email||''} · ${me.office||'ยังไม่ระบุที่ทำการ'} · ${me.role==='admin'?'ผู้ดูแล':'พนักงาน'}`;
+ $('adminLink').hidden=me.role!=='admin';
+ document.body.classList.remove('out');go('scan');await loadRules();flushScans()}
+let pending=[];try{pending=JSON.parse(localStorage.getItem('slc_pending')||'[]')}catch(e){pending=[]}
+const savePending=()=>{try{localStorage.setItem('slc_pending',JSON.stringify(pending))}catch(e){}};
+async function flushScans(){if(!sb||!pending.length)return;const batch=pending.slice();
+ const {error}=await sb.from('scans').insert(batch);if(!error){pending=pending.slice(batch.length);savePending()}}
+function logScan(row){if(!sb)return;pending.push(row);savePending();flushScans()}
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();if(!sb){$('loginErr').textContent='เชื่อมต่อระบบไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่';return}
+ $('loginBtn').disabled=true;$('loginErr').textContent='';
+ const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value});
+ $('loginBtn').disabled=false;
+ if(error){$('loginErr').textContent=/invalid/i.test(error.message)?'อีเมลหรือรหัสผ่านไม่ถูกต้อง':'เข้าสู่ระบบไม่ได้: '+error.message;return}
+ $('pass').value='';startSession(data.user)});
+$('logout').addEventListener('click',async()=>{await sb.auth.signOut();RULES=[];me={};showLogin('ออกจากระบบแล้ว')});
 drawStats();
+(async()=>{if(!sb){showLogin('เชื่อมต่อระบบไม่ได้ ตรวจอินเทอร์เน็ตแล้วเปิดใหม่');return}
+ const {data}=await sb.auth.getSession();if(data&&data.session)startSession(data.session.user);else showLogin()})();
 }
 </script>
 </body>
