@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartLabel Check</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ffffff">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working counter tool on a handheld: fast, plain, no decoration that slows the eye
+   IDEA: an Android field app: app bar, viewfinder, result banner, to-do checklist, bottom tabs
+   PICTURE: the scanner viewfinder with the parcel label in it, then a full-width verdict banner
+   COLOUR and TYPE: white app, postal red actions, blue secondary, airmail stripe; IBM Plex Sans Thai
+   LAYOUT: one 480px app column (phone width); on a PC it sits centred like a device */
+:root{color-scheme:light;--red:#d71920;--red2:#b5121a;--blue:#1a3a8f;--ink:#1b2440;--soft:#5d6781;--line:#e1e5ee;--tint:#f4f6fa;
+--ok:#1e7b3c;--warn:#f2b705;--warnInk:#5a3d00;--stop:#c8161d;--air:repeating-linear-gradient(135deg,#d71920 0 10px,#fff 10px 16px,#1a3a8f 16px 26px,#fff 26px 32px)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:#e9edf4;color:var(--ink);font:16px/1.5 "IBM Plex Sans Thai",Tahoma,sans-serif;overflow-x:clip}
+.app{max-width:480px;margin:0 auto;min-height:100%;background:#fff;display:flex;flex-direction:column;box-shadow:0 0 40px rgba(26,58,143,.12);position:relative}
+.bar{position:sticky;top:0;z-index:5;background:#fff}
+.bar .row{display:flex;align-items:center;gap:10px;padding:10px 14px}
+.bar::after{content:'';display:block;height:4px;background:var(--air)}
+.logo{width:36px;height:36px;border-radius:9px;background:var(--blue);display:grid;place-items:center;flex:none}
+.bar h1{margin:0;font-size:19px;line-height:1.1;color:var(--blue)}.bar h1 span{color:var(--red)}
+.bar small{display:block;color:var(--soft);font-size:12.5px}
+.pill{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--soft);background:var(--tint);border-radius:999px;padding:4px 10px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:#2fa65a}
+.demo{background:#fff6dc;color:var(--warnInk);font-size:12.5px;padding:5px 14px;text-align:center}
+.screen{flex:1;padding:14px 14px 96px;display:none}.screen.on{display:block}
+#s-result{padding-bottom:160px}
+.vf{position:relative;aspect-ratio:4/3;background:#10172a;border-radius:16px;overflow:hidden;display:grid;place-items:center}
+.vf img{width:100%;height:100%;object-fit:contain}
+.vf .hint{color:#c9d3ea;text-align:center;font-size:15px;padding:0 24px}
+.corner{position:absolute;width:34px;height:34px;border:4px solid #fff;opacity:.9}
+.c1{top:14px;left:14px;border-right:0;border-bottom:0;border-radius:8px 0 0 0}.c2{top:14px;right:14px;border-left:0;border-bottom:0;border-radius:0 8px 0 0}
+.c3{bottom:14px;left:14px;border-right:0;border-top:0;border-radius:0 0 0 8px}.c4{bottom:14px;right:14px;border-left:0;border-top:0;border-radius:0 0 8px 0}
+.scanline{position:absolute;left:8%;right:8%;height:3px;background:#ff4d55;box-shadow:0 0 12px #ff4d55;top:20%;display:none}
+.vf.busy .scanline{display:block;animation:sweep 1.1s ease-in-out infinite alternate}
+@keyframes sweep{to{top:78%}}
+.mini{background:#fff;color:var(--ink);border-radius:6px;width:82%;padding:10px 12px;font-size:12px;line-height:1.45;border:6px solid transparent;border-image:var(--air) 6}
+.mini b{color:var(--soft);font-weight:600;display:inline-block;width:6.4em}
+.shoot{display:flex;align-items:center;justify-content:center;gap:28px;margin:16px 0 6px}
+.round{width:76px;height:76px;border-radius:50%;background:var(--red);border:5px solid #ffd4d6;display:grid;place-items:center;cursor:pointer;position:relative;box-shadow:0 6px 16px rgba(215,25,32,.3)}
+.side{width:54px;height:54px;border-radius:14px;background:var(--tint);border:1px solid var(--line);display:grid;place-items:center;cursor:pointer;position:relative}
+.cap{text-align:center;font-size:13px;color:var(--soft);margin-top:4px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.status{text-align:center;font-size:14px;color:var(--soft);min-height:21px;margin:4px 0 0}
+.sec{font-size:13px;font-weight:600;color:var(--soft);margin:18px 2px 8px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory}
+.chip{flex:none;scroll-snap-align:start;font:inherit;font-size:14px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 12px;text-align:left;cursor:pointer;min-height:44px;color:var(--ink)}
+.chip small{display:block;color:var(--soft);font-size:12px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.stat{background:var(--tint);border-radius:12px;padding:8px;text-align:center}
+.stat b{display:block;font-size:22px;line-height:1.2}.stat span{font-size:12px;color:var(--soft)}
+.rbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-14px -14px 0;padding:6px 8px;border-bottom:1px solid var(--line)}
+.rbar span{font-size:12.5px;color:var(--soft);padding-right:6px}
+.back{font:inherit;font-size:15.5px;font-weight:600;color:var(--blue);background:none;border:0;min-height:44px;padding:0 8px;display:flex;align-items:center;gap:4px;cursor:pointer;border-radius:10px}
+.back:focus-visible{outline:3px solid #f2b705}
+.banner{margin:0 -14px;padding:18px 16px 16px;color:#fff}
+.banner .k{font-size:13px;opacity:.9}.banner h2{margin:2px 0 2px;font-size:28px;line-height:1.15}.banner p{margin:0;font-size:14.5px;opacity:.95}
+.b-ok{background:var(--ok)}.b-warn{background:var(--warn);color:#2b1d00}.b-stop{background:var(--stop)}
+.parcel{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;background:var(--tint);border-radius:12px;padding:12px;margin-top:14px;font-size:14.5px}
+.parcel b{color:var(--soft);font-weight:500}
+.cc{display:inline-block;font-weight:700;background:var(--blue);color:#fff;border-radius:5px;padding:0 6px;font-size:13px;margin-right:4px}
+.todo{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.todo li{border:1.5px solid var(--line);border-radius:12px;padding:12px;display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
+.todo li.l-stop{border-color:#f3b6b8;background:#fff5f5}.todo li.l-warn{border-color:#f4d77a;background:#fffbea}.todo li.done{border-color:#bfe3cb;background:#f2fbf5}
+.todo .t{font-weight:600;line-height:1.4}.todo small{display:block;color:var(--soft);font-size:13px;margin-top:2px}
+.todo input[type=checkbox]{width:24px;height:24px;margin:2px 0 0;accent-color:var(--ok)}
+.ico{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:15px;font-weight:700;margin-top:2px}
+.i-stop{background:var(--stop)}.i-ok{background:var(--ok)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.btn{font:inherit;font-size:15px;font-weight:600;min-height:44px;border-radius:12px;padding:8px 14px;border:1.5px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}.btn.blue{color:var(--blue);border-color:#b9c6ea}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,.chip:focus-visible,.round:focus-within,.side:focus-within,.tab:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f2b705;outline-offset:2px}
+.foot{position:fixed;bottom:64px;left:50%;transform:translateX(-50%);width:min(480px,100%);padding:10px 14px;background:#fff;border-top:1px solid var(--line);display:flex;gap:10px;z-index:4}
+.foot .btn{flex:1;min-height:52px;font-size:16px}
+.tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(480px,100%);height:64px;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));z-index:6}
+.tab{font:inherit;font-size:12.5px;background:none;border:0;color:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+.tab.on{color:var(--red);font-weight:600}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:12px 2px;border-bottom:1px solid var(--line)}
+.hist small{color:var(--soft);font-size:13px}
+.tag{font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;white-space:nowrap;align-self:start}
+.g-ok{background:#e4f4e9;color:var(--ok)}.g-fix{background:#fff3cc;color:#7a5300}.g-stop{background:#fde6e7;color:var(--stop)}
+.rule{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.rule .h{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.rule p{margin:4px 0 0;font-size:14px;color:var(--soft)}
+.empty{text-align:center;color:var(--soft);padding:40px 10px}
+.sheet{position:fixed;inset:0;background:rgba(16,23,42,.45);z-index:10;display:none;align-items:flex-end;justify-content:center}
+.sheet.on{display:flex}
+.sheet .in{background:#fff;width:min(480px,100%);max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px 20px}
+.sheet h3{margin:0 0 4px;font-size:19px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+.grid .w{grid-column:1/-1}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:13.5px;font-weight:600;color:var(--soft)}
+input,select{font:inherit;font-size:16px;min-height:46px;border-radius:10px;border:1.5px solid #ccd3e2;background:#fff;color:var(--ink);padding:6px 10px;width:100%}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px;min-height:44px}
+.chk input{width:22px;height:22px;min-height:0;flex:none}
+.toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:#1b2440;color:#fff;border-radius:12px;padding:10px 16px;font-size:14.5px;z-index:20;display:none;max-width:90%}
+@media(prefers-reduced-motion:reduce){.vf.busy .scanline{animation:none;top:50%}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="bar">
+<div class="row">
+<div class="logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/><circle cx="18" cy="17" r="4" fill="#d71920" stroke="#fff"/><path d="M16.3 17l1.2 1.2 2.2-2.4"/></svg></div>
+<div><h1>SmartLabel <span>Check</span></h1><small>เคาน์เตอร์ 2 · ที่ทำการนำร่อง</small></div>
+<div class="pill"><span class="dot"></span>กฎ v2569.11</div>
+</div>
+<div class="demo" id="demoBar">โหมดสาธิต · ข้อมูลพัสดุและกฎเป็นตัวอย่าง ไม่ใช่ระบบจริง</div>
+</header>
+
+<!-- Scan -->
+<section class="screen on" id="s-scan" aria-label="สแกน">
+<div class="vf" id="vf">
+<span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
+<div class="hint" id="vfIn">ถ่ายทีละใบ ให้บาร์โค้ดและข้อความอยู่ในกรอบ<br><small style="opacity:.8">ตั้งให้ตรง · ระวังแสงสะท้อนจากเทป</small></div>
+<div class="scanline"></div>
+</div>
+<div class="shoot">
+<div><label class="side" for="gallery" title="เลือกรูปจากแกลเลอรี"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1a3a8f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg><input id="gallery" type="file" accept="image/*"></label><div class="cap">แกลเลอรี</div></div>
+<div><label class="round" for="photo" title="ถ่ายรูป"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><input id="photo" type="file" accept="image/*" capture="environment"></label><div class="cap">ถ่ายรูป</div></div>
+<div><button class="side" id="manual" title="กรอกเอง"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1a3a8f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button><div class="cap">กรอกเอง</div></div>
+</div>
+<p class="status" id="status" role="status"></p>
+<div class="sec">จ่าหน้าตัวอย่างสำหรับสาธิต</div>
+<div class="chips" id="samples"></div>
+<div class="sec">วันนี้ที่เคาน์เตอร์นี้</div>
+<div class="stats" id="stats"></div>
+</section>
+
+<!-- Result -->
+<section class="screen" id="s-result" aria-label="ผลการตรวจ">
+<div class="rbar"><button class="back" id="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>กลับหน้าสแกน</button><span>ยกเลิกชิ้นนี้ แล้วสแกนใหม่</span></div>
+<div class="banner" id="banner"></div>
+<div class="parcel" id="parcel"></div>
+<div class="sec" id="todoHead">สิ่งที่ต้องทำก่อนรับฝาก</div>
+<ul class="todo" id="todo"></ul>
+<div class="foot"><button class="btn blue" id="edit">แก้ข้อมูล</button><button class="btn red" id="done">ยืนยันรับฝาก</button></div>
+</section>
+
+<!-- History -->
+<section class="screen" id="s-hist" aria-label="ประวัติ">
+<div class="sec" style="margin-top:4px">ประวัติการตรวจวันนี้</div>
+<ul class="hist" id="hist"></ul>
+</section>
+
+<!-- Rules -->
+<section class="screen" id="s-rules" aria-label="กฎ">
+<div class="sec" style="margin-top:4px">ตารางกฎ v2569.11 · ผู้ดูแล: ฝ่ายบริการธุรกิจระหว่างประเทศ</div>
+<p class="muted" style="font-size:14px;color:var(--soft);margin:0 2px 12px">ระบบตัดสินจากตารางนี้เท่านั้น ทุกผลบอกได้ว่ามาจากกฎข้อไหน ตัวอย่างย่อสำหรับสาธิต</p>
+<div id="rules"></div>
+</section>
+
+<nav class="tabs" aria-label="เมนูหลัก">
+<button class="tab on" data-s="scan"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M7 12h10"/></svg>สแกน</button>
+<button class="tab" data-s="hist"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>ประวัติ</button>
+<button class="tab" data-s="rules"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h4"/></svg>กฎ</button>
+</nav>
+</div>
+
+<!-- Edit sheet -->
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="in">
+<h3 id="shT">ข้อมูลพัสดุ</h3>
+<div style="font-size:13.5px;color:var(--soft)" id="shNote">ตรวจสิ่งที่ระบบอ่านได้ แก้ถ้าไม่ถูกต้อง</div>
+<div class="grid">
+<label class="f w">เลขพัสดุ<input id="trk" placeholder="EE123456789TH" autocomplete="off"></label>
+<label class="f">ประเทศปลายทาง<select id="country"></select></label>
+<label class="f">บริการ<select id="service"></select></label>
+<label class="f w">รายการสิ่งของ<input id="items" placeholder="เช่น T-SHIRT, TOY"></label>
+<label class="f">มูลค่า<input id="value" type="number" min="0" step="0.01" inputmode="decimal"></label>
+<label class="f">สกุลเงิน<select id="currency"><option>USD</option><option>EUR</option><option>THB</option></select></label>
+<label class="f">Origin<input id="origin" maxlength="2" placeholder="TH"></label>
+<label class="f">ประเภท<select id="category"><option value="gift">Gift</option><option value="merch">Merchandise</option><option value="doc">Documents</option><option value="sample">Sample</option><option value="other">Other</option></select></label>
+<label class="chk w"><input type="checkbox" id="company">ผู้รับเป็นบริษัทหรือร้านค้า</label>
+</div>
+<div style="display:flex;gap:10px;margin-top:12px"><button class="btn" id="shCancel" style="flex:1">ยกเลิก</button><button class="btn red" id="shOk" style="flex:2">ตรวจผล</button></div>
+</div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="lib/tesseract.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const EU=['AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IE','IT','LV','LT','LU','MT','NL','PL','PT','RO','SK','SI','ES','SE'];
+const CCKC=['GB','DE','CH','FR','IT','AU','JP'];
+const COUNTRIES=[['US','สหรัฐอเมริกา',['UNITED STATES','U.S.A','USA']],['GB','สหราชอาณาจักร',['UNITED KINGDOM','GREAT BRITAIN','ENGLAND',' UK']],
+['DE','เยอรมนี',['GERMANY','DEUTSCHLAND']],['FR','ฝรั่งเศส',['FRANCE']],['IT','อิตาลี',['ITALY','ITALIA']],['CH','สวิตเซอร์แลนด์',['SWITZERLAND']],
+['AU','ออสเตรเลีย',['AUSTRALIA']],['JP','ญี่ปุ่น',['JAPAN']],['NL','เนเธอร์แลนด์',['NETHERLANDS','HOLLAND']],['ES','สเปน',['SPAIN']],['SE','สวีเดน',['SWEDEN']],
+['BE','เบลเยียม',['BELGIUM']],['AT','ออสเตรีย',['AUSTRIA']],['IE','ไอร์แลนด์',['IRELAND']],['DK','เดนมาร์ก',['DENMARK']],['FI','ฟินแลนด์',['FINLAND']],
+['PL','โปแลนด์',['POLAND']],['PT','โปรตุเกส',['PORTUGAL']],['GR','กรีซ',['GREECE']],['CZ','เช็ก',['CZECH']],['HU','ฮังการี',['HUNGARY']],['RO','โรมาเนีย',['ROMANIA']],
+['BG','บัลแกเรีย',['BULGARIA']],['HR','โครเอเชีย',['CROATIA']],['SK','สโลวาเกีย',['SLOVAKIA']],['SI','สโลวีเนีย',['SLOVENIA']],['LT','ลิทัวเนีย',['LITHUANIA']],
+['LV','ลัตเวีย',['LATVIA']],['EE','เอสโตเนีย',['ESTONIA']],['LU','ลักเซมเบิร์ก',['LUXEMBOURG']],['MT','มอลตา',['MALTA']],['CY','ไซปรัส',['CYPRUS']],
+['SG','สิงคโปร์',['SINGAPORE']],['CN','จีน',['CHINA']],['KR','เกาหลีใต้',['KOREA']],['CA','แคนาดา',['CANADA']]];
+const NAME=Object.fromEntries(COUNTRIES.map(c=>[c[0],c[1]]));
+const SERVICES=[['EMS','EMS World'],['EPACKET','ePacket'],['EPACKET_DDP','ePacket DDP'],['AIR','พัสดุทางอากาศ'],['CP','Courier Post'],['CPP','Courier Post Plus']];
+const SVC=Object.fromEntries(SERVICES);
+const KW={cpsc:['TOY','DOLL','FIGURE','BABY','DIAPER','KIDS','CHILD','INFANT','PLUSH'],fda:['FOOD','SNACK','MEDICINE','SUPPLEMENT','VITAMIN','TEA','SAUCE','CANDY','DRIED','HERB'],
+ eudr:['RUBBER','PALM','WOOD','WOODEN','COFFEE','COCOA','CHOCOLATE','BEEF','LEATHER','FURNITURE'],dg:['LITHIUM','BATTERY','POWER BANK','POWERBANK','PERFUME','LIGHTER','AEROSOL'],ban:['CANNABIS','MARIJUANA','KRATOM']};
+const has=(t,l)=>l.filter(k=>t.includes(k));
+const W=(t,r,fix)=>({lv:'warn',t,r,fix}),S=(t,r)=>({lv:'stop',t,r}),O=t=>({lv:'ok',t});
+const needsCC=d=>!CCKC.includes(d.c)&&((d.s==='EPACKET'&&d.c==='US')||['EPACKET_DDP','CP','CPP'].includes(d.s));
+
+/* fix: 'tick' = staff confirms on the parcel; 'data' = must change the data (edit) */
+const RULES=[
+ {id:'R1',scope:'GB DE CH FR IT AU JP · ทุกบริการ',what:'ประทับ Content Checked + Known Customer และพนักงานลงนาม',lv:'warn',
+  check:d=>CCKC.includes(d.c)?W('ประทับ Content Checked + Known Customer และลงนาม',`ปลายทาง${NAME[d.c]}เปิดตรวจทุกบริการ`,'tick'):null},
+ {id:'R2',scope:'ePacket ไปสหรัฐฯ · ePacket DDP · Courier Post · Courier Post Plus',what:'ประทับ Content Checked (ไม่ต้องลงนาม)',lv:'warn',
+  check:d=>needsCC(d)?W('ประทับตรา Content Checked','บริการนี้ต้องเปิดตรวจสิ่งของ','tick'):null},
+ {id:'R3',scope:'สหรัฐอเมริกา',what:'มูลค่าต้องไม่เป็น 0 · ระบุเป็น USD · origin ต้องเป็น TH',lv:'warn',
+  check:d=>{if(d.c!=='US')return null;const p=[];if(!(d.v>0))p.push('มูลค่าเป็น 0');if(d.cur!=='USD')p.push('สกุลเงินต้องเป็น USD');if(d.o!=='TH')p.push('origin ต้องเป็น TH');
+   return p.length?W('แก้ข้อมูล: '+p.join(' · '),'ปลายทางคำนวณภาษีจากมูลค่าจริง','data'):O('มูลค่า สกุลเงิน และ origin ถูกต้อง')}},
+ {id:'R4',scope:'สหรัฐอเมริกา (Entry Type 13)',what:'ของเด็ก/ของเล่นต้องมีข้อมูล CPSC · อาหาร/ยาต้องมีข้อมูล FDA',lv:'warn',
+  check:d=>{if(d.c!=='US')return null;const a=has(d.it,KW.cpsc),b=has(d.it,KW.fda);if(!a.length&&!b.length)return null;
+   return W(`ขอข้อมูล${a.length?' CPSC':''}${a.length&&b.length?' และ':''}${b.length?' FDA':''} จากลูกค้า`,`พบ ${[...a,...b].join(', ')}: รหัสสินค้า วันและสถานที่ผลิต ผลทดสอบ`,'tick')}},
+ {id:'R5',scope:'สมาชิก EU 27 ประเทศ',what:'ต้องกรอก PID (Courier Post Plus กรอก "0" ทุกช่อง)',lv:'warn',
+  check:d=>EU.includes(d.c)?W('กรอก PID ใน Dpost Inter',d.s==='CPP'?'Courier Post Plus: เลือกตัวเลือกแรก กรอก "0" ทุกช่อง':'ปลายทางสมาชิก EU บังคับข้อมูล PID','tick'):null},
+ {id:'R6',scope:'ePacket ไปสมาชิก EU',what:'บุคคลถึงบุคคล · มูลค่าไม่เกิน 45 EUR · เป็นของขวัญเท่านั้น',lv:'stop',
+  check:d=>{if(!(EU.includes(d.c)&&d.s==='EPACKET'))return null;const p=[];if(d.co)p.push('ผู้รับเป็นบริษัท');if(d.cur==='EUR'&&d.v>45)p.push(`มูลค่า ${d.v} EUR เกิน 45`);if(d.cat!=='gift')p.push('ไม่ใช่ของขวัญ');
+   return p.length?S('ส่ง ePacket ไม่ได้: '+p.join(' · '),'แนะนำ ePacket DDP หรือ Courier Post Plus'):O('เข้าเงื่อนไข ePacket EU')}},
+ {id:'R7',scope:'สมาชิก EU 27 ประเทศ (EUDR)',what:'ยาง ปาล์ม ไม้ กาแฟ โกโก้ เนื้อ/หนังวัว ต้องมีเลข Due Diligence',lv:'warn',
+  check:d=>{if(!EU.includes(d.c))return null;const a=has(d.it,KW.eudr);return a.length?W('ขอเลข Due Diligence จากลูกค้า',`พบ ${a.join(', ')} อยู่ในกฎ EUDR`,'tick'):null}},
+ {id:'R8',scope:'ทุกปลายทาง (ตัวอย่าง)',what:'สิ่งของต้องกำกัด เช่น แบตเตอรี่ลิเธียม · สิ่งของต้องห้าม',lv:'stop',
+  check:d=>{const b=has(d.it,KW.ban),g=has(d.it,KW.dg);if(b.length)return S('สิ่งของต้องห้าม: ปฏิเสธการรับฝาก','พบ '+b.join(', '));
+   if(g.length)return S('สิ่งของต้องกำกัด: สอบถามผู้ฝากอีกครั้ง','พบ '+g.join(', ')+' ตรวจเงื่อนไขสินค้าอันตราย');return null}}];
+
+/* ---------- state ---------- */
+let cur=null;const done=new Set();let hist=[];
+try{hist=JSON.parse(localStorage.getItem('slc_hist')||'[]')}catch(e){hist=[]}
+const save=()=>{try{localStorage.setItem('slc_hist',JSON.stringify(hist.slice(0,50)))}catch(e){}};
+const toast=t=>{const x=$('toast');x.textContent=t;x.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>x.style.display='none',2600)};
+
+function go(s){document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('on',e.id==='s-'+s));
+ document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.s===(s==='result'?'scan':s)));window.scrollTo(0,0)}
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{if(t.dataset.s==='scan'&&cur)go('result');else go(t.dataset.s);if(t.dataset.s==='hist')drawHist()}));
+
+function evalp(d){const r=RULES.map(x=>{const y=x.check(d);return y&&{...y,id:x.id}}).filter(Boolean);const rank={stop:0,warn:1,ok:2};return r.sort((a,b)=>rank[a.lv]-rank[b.lv])}
+function drawResult(){
+ const d=cur,res=evalp(d);
+ if(d.src==='photo'){const CN={gift:'Gift',merch:'Merchandise',doc:'Documents',sample:'Commercial Sample',other:'Other'};res.splice(res.findIndex(x=>x.lv==='ok')<0?res.length:res.findIndex(x=>x.lv==='ok'),0,{lv:'warn',fix:'tick',id:'CN22',t:`ตรวจช่องที่ติ๊กบน CN22 ว่าเป็น ${CN[d.cat]}`,r:'ระบบอ่านช่องติ๊กจากภาพไม่ได้ ช่องนี้ใช้ตัดสินเงื่อนไขบางบริการ'})}
+ const open=res.filter(x=>x.lv==='stop'||(x.lv==='warn'&&!done.has(x.id))),stop=res.some(x=>x.lv==='stop');
+ const lv=stop?'stop':open.length?'warn':'ok';
+ const H={ok:['ส่งต่อได้','ครบตามเงื่อนไขปลายทาง กดยืนยันรับฝากได้เลย'],warn:[`เหลือ ${open.length} รายการ`,'ทำรายการด้านล่างให้ครบ แล้วยืนยันรับฝาก'],stop:['หยุดก่อน','ต้องเปลี่ยนบริการ หรือปฏิเสธการรับฝาก']}[lv];
+ $('banner').className='banner b-'+lv;
+ $('banner').innerHTML=`<div class="k">ผลการตรวจ</div><h2>${H[0]}</h2><p>${H[1]}</p>`;
+ $('parcel').innerHTML=`<b>เลขพัสดุ</b><span>${esc(d.trk||'—')}</span><b>ปลายทาง</b><span><span class="cc">${esc(d.c)}</span>${esc(NAME[d.c]||'—')}</span><b>บริการ</b><span>${esc(SVC[d.s]||'—')}</span><b>สิ่งของ</b><span>${esc(d.items||'—')}${d.hs?' · HS '+esc(d.hs):''}</span><b>มูลค่า</b><span>${isNaN(d.v)?'—':esc(d.v)+' '+esc(d.cur)} · origin ${esc(d.o||'—')}</span>`;
+ const bad=res.filter(x=>x.lv!=='ok'),good=res.filter(x=>x.lv==='ok');
+ $('todoHead').textContent=bad.length?'สิ่งที่ต้องทำก่อนรับฝาก':'ไม่มีรายการที่ต้องแก้';
+ $('todo').innerHTML=bad.map(x=>{
+  if(x.lv==='stop')return `<li class="l-stop"><span class="ico i-stop">!</span><div><div class="t">${esc(x.t)}</div><small>${esc(x.r)} · กฎ ${x.id}</small><div class="acts"><button class="btn blue" data-a="edit">เปลี่ยนบริการ / แก้ข้อมูล</button><button class="btn" data-a="reject">ปฏิเสธรับฝาก</button></div></div></li>`;
+  if(x.fix==='data')return `<li class="l-warn"><span class="ico" style="background:#c98a00">!</span><div><div class="t">${esc(x.t)}</div><small>${esc(x.r)} · กฎ ${x.id}</small><div class="acts"><button class="btn blue" data-a="edit">แก้ข้อมูล</button></div></div></li>`;
+  const on=done.has(x.id);
+  return `<li class="${on?'done':'l-warn'}"><input type="checkbox" data-id="${x.id}" ${on?'checked':''} aria-label="ทำแล้ว: ${esc(x.t)}"><div><div class="t">${esc(x.t)}</div><small>${esc(x.r)} · กฎ ${x.id}${on?' · ทำแล้ว':''}</small></div></li>`}).join('')+
+  good.map(x=>`<li class="done"><span class="ico i-ok">✓</span><div><div class="t">${esc(x.t)}</div><small>กฎ ${x.id}</small></div></li>`).join('')||
+  `<li class="done"><span class="ico i-ok">✓</span><div><div class="t">ไม่พบเงื่อนไขพิเศษสำหรับปลายทางและบริการนี้</div><small>ตรวจตามขั้นตอนปกติ</small></div></li>`;
+ $('done').disabled=lv!=='ok';$('done').textContent=lv==='ok'?'ยืนยันรับฝาก':lv==='stop'?'รับฝากไม่ได้':'ทำให้ครบก่อน';
+ cur.firstLv=cur.firstLv||lv;
+}
+$('todo').addEventListener('change',e=>{const id=e.target.dataset.id;if(!id)return;e.target.checked?done.add(id):done.delete(id);drawResult()});
+$('todo').addEventListener('click',e=>{const a=e.target.dataset&&e.target.dataset.a;if(a==='edit')openSheet('แก้ข้อมูล หรือเปลี่ยนบริการ');if(a==='reject')finish('stop')});
+$('edit').addEventListener('click',()=>openSheet('แก้ข้อมูลพัสดุ'));
+$('back').addEventListener('click',()=>{cur=null;done.clear();resetVf();go('scan');toast('ยกเลิกชิ้นนี้แล้ว สแกนชิ้นใหม่ได้เลย')});
+$('done').addEventListener('click',()=>finish(cur.firstLv==='ok'?'ok':'fix'));
+function finish(k){
+ hist.unshift({t:new Date().toTimeString().slice(0,5),trk:cur.trk||'—',c:cur.c,s:cur.s,k});save();
+ toast(k==='stop'?'บันทึก: ปฏิเสธรับฝาก':'บันทึก: รับฝากแล้ว '+(cur.trk||''));
+ cur=null;done.clear();resetVf();drawStats();go('scan');
+}
+function drawStats(){const today=hist,n=k=>today.filter(h=>h.k===k).length;
+ $('stats').innerHTML=[['ตรวจแล้ว',today.length,'var(--ink)'],['ผ่านทันที',n('ok'),'var(--ok)'],['แก้แล้วผ่าน',n('fix'),'#a06c00'],['ปฏิเสธ',n('stop'),'var(--stop)']]
+  .map(s=>`<div class="stat"><b style="color:${s[2]}">${s[1]}</b><span>${s[0]}</span></div>`).join('')}
+function drawHist(){const L={ok:['ผ่าน','g-ok'],fix:['แก้แล้วผ่าน','g-fix'],stop:['ปฏิเสธ','g-stop']};
+ $('hist').innerHTML=hist.length?hist.map(h=>`<li><div><b>${esc(h.trk)}</b><br><small>${esc(h.t)} น. · ${esc(NAME[h.c]||h.c)} · ${esc(SVC[h.s]||h.s)}</small></div><span class="tag ${L[h.k][1]}">${L[h.k][0]}</span></li>`).join(''):'<li class="empty" style="display:block;border:0">ยังไม่มีพัสดุที่ตรวจวันนี้</li>'}
+$('rules').innerHTML=RULES.map(r=>`<div class="rule"><div class="h"><span>${r.id} · ${esc(r.scope)}</span><span class="tag ${r.lv==='stop'?'g-stop':'g-fix'}">${r.lv==='stop'?'แดง':'เหลือง'}</span></div><p>${esc(r.what)}</p></div>`).join('');
+
+/* ---------- edit sheet ---------- */
+$('country').innerHTML='<option value="">— เลือก —</option>'+COUNTRIES.map(c=>`<option value="${c[0]}">${esc(c[1])}</option>`).join('');
+$('service').innerHTML='<option value="">— เลือก —</option>'+SERVICES.map(s=>`<option value="${s[0]}">${esc(s[1])}</option>`).join('');
+const F=['trk','country','service','items','value','currency','origin','category'];
+function openSheet(note){const d=cur||{};$('shNote').textContent=note||'ตรวจสิ่งที่ระบบอ่านได้ แก้ถ้าไม่ถูกต้อง';
+ $('trk').value=d.trk||'';$('country').value=d.c||'';$('service').value=d.s||'';$('items').value=d.items||'';$('value').value=isNaN(d.v)?'':d.v;
+ $('currency').value=d.cur||'USD';$('origin').value=d.o||'';$('category').value=d.cat||'gift';$('company').checked=!!d.co;$('sheet').classList.add('on');$('country').focus()}
+const closeSheet=()=>$('sheet').classList.remove('on');
+$('shCancel').addEventListener('click',closeSheet);
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+$('shOk').addEventListener('click',()=>{
+ const d={trk:$('trk').value.trim().toUpperCase(),c:$('country').value,s:$('service').value,items:$('items').value.trim().toUpperCase(),v:parseFloat($('value').value),
+  cur:$('currency').value,o:$('origin').value.trim().toUpperCase(),cat:$('category').value,co:$('company').checked};
+ if(!d.c||!d.s){$('shNote').textContent='กรุณาเลือกประเทศปลายทางและบริการ';return}
+ d.it=' '+d.items+' ';const first=cur&&cur.firstLv;if(cur){d.src=cur.src;d.hs=cur.hs}cur=d;if(first)cur.firstLv=first;closeSheet();drawResult();go('result')});
+$('manual').addEventListener('click',()=>{cur=null;done.clear();openSheet('กรอกข้อมูลจากจ่าหน้า')});
+
+/* ---------- tracking number (UPU S10 check digit) ---------- */
+const W8=[8,6,4,2,3,5,9,7];
+function s10ok(t){const m=/^[A-Z]{2}(\d{8})(\d)[A-Z]{2}$/.exec(t);if(!m)return false;let x=0;for(let i=0;i<8;i++)x+=W8[i]*+m[1][i];let c=11-x%11;c=c===10?0:c===11?5:c;return c===+m[2]}
+function findTrk(T){
+ const raw=T.replace(/[^A-Z0-9]/g,'');
+ for(let i=0;i+13<=raw.length;i++){const w=raw.slice(i,i+13);if(!/^[A-Z]{2}.{9}TH$/.test(w))continue;
+  const f=w.slice(0,2)+w.slice(2,11).replace(/[OQDC]/g,'0').replace(/[IL]/g,'1').replace(/S/g,'5').replace(/B/g,'8').replace(/A/g,'4').replace(/Z/g,'2').replace(/G/g,'6')+'TH';
+  if(s10ok(f))return f}
+ return ''}
+/* ---------- OCR text -> fields (tuned to Dpost Inter CN22 labels) ---------- */
+function parse(text){
+ const T=' '+text.toUpperCase().replace(/\s+/g,' ')+' ';
+ const codes=new Set(COUNTRIES.map(c=>c[0]));let c='';
+ for(const m of T.matchAll(/\(([A-Z]{2})\)/g))if(m[1]!=='TH'&&codes.has(m[1]))c=m[1];
+ if(!c){let pos=-1;for(const [code,,names] of COUNTRIES)for(const n of names){const i=T.lastIndexOf(n);if(i>pos){pos=i;c=code}}}
+ let s='';if(/COURIER\s*POST\s*PLUS/.test(T))s='CPP';else if(/COURIER\s*POST/.test(T))s='CP';else if(/E-?\s?PACKET\s*DDP/.test(T))s='EPACKET_DDP';
+ else if(/E-?\s?PACKET/.test(T))s='EPACKET';else if(/\bEMS\b/.test(T))s='EMS';
+ let v=NaN,cu='USD';
+ const m1=T.match(/TOTAL VALUE[^0-9]{0,6}([0-9]+(?:[.,][0-9]+)?)\s*(USD|EUR|THB)?/)||T.match(/([0-9]+(?:[.,][0-9]+)?)\s*(USD|EUR|THB)\b/);
+ const m2=T.match(/(USD|EUR|THB|\$|€)\s*([0-9]+(?:[.,][0-9]+)?)/);
+ if(m1){v=parseFloat(m1[1].replace(',','.'));if(m1[2])cu=m1[2]}else if(m2){cu=m2[1]==='$'?'USD':m2[1]==='€'?'EUR':m2[1];v=parseFloat(m2[2].replace(',','.'))}
+ let items='',o='';
+ const line=T.match(/([A-Z][A-Z \-]{2,40}?)\s+(TH|CN|US|JP)\s+[0-9OI]/);
+ const im=T.match(/(?:DESCRIPTION|CONTENTS?)[^A-Z]{0,4}([A-Z0-9 ,\-]{2,60}?)(?= QTY| VALUE| WEIGHT| HS| ORIGIN| CATEGORY|$)/);
+ if(line){items=line[1].replace(/^.*\bCONTENTS?\b\s*/,'').replace(/^.*\b(GIFT|MERCHANDISE|OTHER|DOCUMENTS|SAMPLE)\b\s*/,'').trim();o=line[2]}else if(im)items=im[1].trim();
+ const om=T.match(/ORIGIN[^A-Z]{0,4}([A-Z]{2})\b/);if(!o&&om)o=om[1];
+ const hm=T.match(/(?:USD|EUR|THB)\s+(\d{6,10})\b/)||T.match(/HS[^0-9]{0,12}(\d{6,10})/);
+ const toPart=T.slice(Math.max(T.lastIndexOf(' TO'),0));
+ const co=/\b(CO\.?,? ?LTD|COMPANY|CORP|INC\.?|LLC|GMBH|SARL|LIMITED|SHOP|STORE)\b/.test(toPart);
+ const cat=/☑ ?MERCHANDISE|MERCHANDISE/.test(T)&&!/☑ ?GIFT/.test(T)?'merch':/\bGIFT\b/.test(T)?'gift':/DOCUMENT/.test(T)?'doc':'other';
+ return{trk:findTrk(T),c,s,items,it:' '+items+' ',v,cur:cu,o,co,cat,hs:hm?hm[1]:''};
+}
+/* ---------- samples (made-up parcels) ---------- */
+const SAMPLES=[
+ {n:'แบบ Dpost Inter',d:'CN22 · สหรัฐฯ',dp:1,rows:[['FROM :','SOMSRI J., MUEANG NONTHABURI 11000 THAILAND (TH)'],['TO :','JOHN SMITH, 12 MAPLE AVE, PORTLAND OR 97201, UNITED STATES OF AMERICA (US)'],['','LA 1234 5678 5TH · SCAN ON DELIVERY'],['CN22','☐ Documents ☐ Commercial Sample ☑ Merchandise ☐ Gift'],['','PHONE CASE TH 1 0.200 12.00 USD 3926909090'],['','Total Value : 12 USD']]},
+ {n:'สหรัฐฯ · EMS',d:'ครบ',rows:[['NO.','EE 123 456 785 TH'],['TO','EMILY CARTER, AUSTIN TX USA'],['SERVICE','EMS WORLD'],['DESCRIPTION','COTTON T-SHIRT'],['VALUE','USD 25.00'],['ORIGIN','TH'],['CATEGORY','GIFT']]},
+ {n:'อังกฤษ · EMS',d:'ขาดตรา',rows:[['NO.','EE 223 456 788 TH'],['TO','JAMES WRIGHT, LEEDS UNITED KINGDOM'],['SERVICE','EMS WORLD'],['DESCRIPTION','SILK SCARF'],['VALUE','USD 40.00'],['ORIGIN','TH'],['CATEGORY','GIFT']]},
+ {n:'สหรัฐฯ · ePacket',d:'ของเล่น ราคา 0',rows:[['NO.','LX 323 456 785 TH'],['TO','NOAH LEE, SEATTLE WA USA'],['SERVICE','EPACKET'],['DESCRIPTION','PLUSH TOY DOLL'],['VALUE','USD 0'],['ORIGIN','TH'],['CATEGORY','GIFT']]},
+ {n:'ฝรั่งเศส · ePacket',d:'ผู้รับเป็นบริษัท',rows:[['NO.','LX 423 456 783 TH'],['TO','LUMIERE SHOP SARL, PARIS FRANCE'],['SERVICE','EPACKET'],['DESCRIPTION','WOODEN BOWL'],['VALUE','EUR 60.00'],['ORIGIN','TH'],['CATEGORY','MERCHANDISE']]}];
+$('samples').innerHTML=SAMPLES.map((s,i)=>`<button class="chip" data-i="${i}">${esc(s.n)}<small>${esc(s.d)}</small></button>`).join('');
+const vfInner=()=>$('vf').querySelector('#vfIn, img, .mini');
+function setVf(node){const old=vfInner();if(old)old.replaceWith(node)}
+function resetVf(){const d=document.createElement('div');d.className='hint';d.id='vfIn';d.innerHTML='ถ่ายทีละใบ ให้บาร์โค้ดและข้อความอยู่ในกรอบ<br><small style="opacity:.8">ตั้งให้ตรง · ระวังแสงสะท้อนจากเทป</small>';setVf(d);$('status').textContent=''}
+$('samples').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const s=SAMPLES[+b.dataset.i];
+ const m=document.createElement('div');m.className='mini';m.innerHTML=s.rows.map(r=>`<div><b>${esc(r[0])}</b>${esc(r[1])}</div>`).join('');setVf(m);
+ $('vf').classList.add('busy');$('status').textContent='กำลังอ่านจ่าหน้า…';
+ setTimeout(()=>{$('vf').classList.remove('busy');cur=parse(s.rows.map(r=>r[0]+' '+r[1]).join('\n'));if(s.dp)cur.src='photo';done.clear();
+  if(!cur.s){$('status').textContent='จ่าหน้าไม่ได้ระบุชื่อบริการ';openSheet('จ่าหน้า Dpost Inter ไม่พิมพ์ชื่อบริการ เลือกบริการให้ระบบ')}else{drawResult();go('result')}},1200)});
+
+/* ---------- photo: OCR on the device when the reader files are installed ---------- */
+let worker=null;
+async function getWorker(){if(worker)return worker;const base=new URL('.',location.href).href;
+ worker=await Tesseract.createWorker('eng',1,{workerPath:base+'lib/worker.min.js',corePath:base+'lib/core',langPath:base+'lang',gzip:true,cacheMethod:'none',workerBlobURL:false,
+  logger:m=>{if(m.status==='recognizing text')$('status').textContent='กำลังอ่านจ่าหน้า '+Math.round(m.progress*100)+'%'}});return worker}
+async function readBarcode(img){
+ /* Native barcode reader (Chrome on Android). Where the browser has none, the tracking number comes from the text instead. */
+ if(!('BarcodeDetector' in window))return '';
+ try{const r=await Promise.race([new BarcodeDetector({formats:['code_128']}).detect(img),new Promise(ok=>setTimeout(()=>ok([]),4000))]);
+  for(const b of r){const t=b.rawValue.replace(/\s/g,'').toUpperCase();if(s10ok(t))return t}}catch(e){}
+ return ''}
+function rot(img,deg){const c=document.createElement('canvas'),w=img.naturalWidth,h=img.naturalHeight,sc=Math.min(1,1600/Math.max(w,h));
+ c.width=(deg%180?h:w)*sc;c.height=(deg%180?w:h)*sc;const x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(deg*Math.PI/180);x.drawImage(img,-w*sc/2,-h*sc/2,w*sc,h*sc);
+ const o=new Image();o.src=c.toDataURL('image/jpeg',.92);return o}
+
+async function onPhoto(e){const f=e.target.files&&e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);
+ const img=new Image();img.alt='ภาพจ่าหน้าที่ถ่าย';img.src=url;setVf(img);cur=null;done.clear();
+ $('vf').classList.add('busy');$('status').textContent='กำลังอ่านจ่าหน้า…';const t0=performance.now();
+ try{
+  await img.decode().catch(()=>{});
+  const trk=await readBarcode(img);
+  let p={trk,c:'',s:'',items:'',it:'  ',v:NaN,cur:'USD',o:'',co:false,cat:'other',hs:''};
+  if(window.Tesseract){
+   const w=await getWorker();
+   for(const deg of [0,90,270]){$('status').textContent='กำลังอ่านข้อความ'+(deg?' (หมุนภาพ '+deg+'°)':'')+'…';
+    const src=deg?rot(img,deg):f;if(deg)await src.decode().catch(()=>{});
+    const {data}=await w.recognize(src);const q=parse(data.text||'');const sc=(q.c?2:0)+(q.trk?2:0)+(q.items?1:0)+(q.v>0?1:0);
+    if(sc>(p.sc||0)){p={...q,trk:trk||q.trk,sc}}if(q.c&&(q.trk||trk))break}
+  }
+  p.src='photo';cur=p;const sec=((performance.now()-t0)/1000).toFixed(1);
+  $('status').textContent=(p.trk?'เลขพัสดุ '+p.trk+(trk?' (บาร์โค้ด)':' (จากข้อความ ตรวจเลขท้ายแล้ว)'):'อ่านเลขพัสดุไม่ได้')+` · ${sec} วินาที`;
+  if(!window.Tesseract)openSheet((trk?'ได้เลขพัสดุจากบาร์โค้ดแล้ว ':'')+'กรอกข้อมูลที่เหลือจากรูป (เวอร์ชันติดตั้งจะอ่านข้อความให้)');
+  else if(!p.c||!p.s)openSheet('ระบบอ่านไม่ครบ ตรวจและเติมข้อมูล เช่น บริการ');else{drawResult();go('result')}
+ }catch(err){$('status').textContent='อ่านภาพไม่สำเร็จ กรอกข้อมูลเองได้';openSheet('กรอกข้อมูลจากรูป')}
+ finally{$('vf').classList.remove('busy');e.target.value='';setTimeout(()=>URL.revokeObjectURL(url),60000)}}
+$('photo').addEventListener('change',onPhoto);$('gallery').addEventListener('change',onPhoto);
+if('serviceWorker' in navigator&&window.Tesseract){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(err){}}
+drawStats();
+}
+</script>
+</body>
+</html>
