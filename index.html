@@ -112,6 +112,18 @@ body.out .tabs,body.out .demo{display:none}
 .acct{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px;display:flex;flex-direction:column;gap:8px}
 .acct .r{display:flex;gap:8px;flex-wrap:wrap}.acct .r .btn{flex:1}
 .acct a.btn{text-decoration:none;text-align:center;display:flex;align-items:center;justify-content:center}
+.pend{display:none;align-items:center;gap:10px;background:#eef3fd;border:1.5px solid #b9c6ea;border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.pend.on{display:flex}.pend div{flex:1;font-size:14px;line-height:1.35}.pend b{color:var(--blue)}
+.pend .btn{min-height:40px;padding:6px 10px;font-size:14px}
+.shot{margin-top:14px}.shot img{display:block;width:100%;border-radius:12px;border:1px solid var(--line);background:#10172a;cursor:zoom-in}
+.shot .cap2{font-size:13px;color:var(--soft);margin:4px 2px 6px;display:flex;justify-content:space-between;gap:8px}
+.jump{font:inherit;font-size:13.5px;font-weight:600;color:var(--blue);background:none;border:0;padding:6px 0;cursor:pointer;text-decoration:underline}
+.shbtns{display:flex;gap:10px;margin:12px -16px -20px;padding:12px 16px 16px;position:sticky;bottom:-20px;background:#fff;border-top:1px solid var(--line)}
+.zoom{position:fixed;inset:0;background:#0b1020;z-index:30;display:none;overflow:auto}
+.zoom.on{display:block}.zoom img{display:block;width:100%;max-width:none;margin:0 auto;cursor:zoom-in}
+.zoom.big img{width:260%;cursor:zoom-out}
+.zoom .x{position:fixed;top:10px;right:10px;z-index:31;font:inherit;font-size:15px;font-weight:600;background:#fff;color:var(--ink);border:0;border-radius:999px;padding:8px 16px;min-height:44px;cursor:pointer}
+.zoom .zh{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);color:#c9d3ea;font-size:13px;background:rgba(0,0,0,.5);padding:4px 10px;border-radius:999px}
 @media(prefers-reduced-motion:reduce){.vf.busy .scanline{animation:none;top:50%}}
 </style>
 </head>
@@ -128,6 +140,7 @@ body.out .tabs,body.out .demo{display:none}
 
 <!-- Scan -->
 <section class="screen on" id="s-scan" aria-label="สแกน">
+<div class="pend" id="pend" role="status"><div id="pendTxt"></div><button class="btn blue" id="resume">ดูผลต่อ</button><button class="btn" id="cancelCur">ยกเลิกชิ้นนี้</button></div>
 <div class="vf" id="vf">
 <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
 <div class="hint" id="vfIn">ถ่ายทีละใบ ให้บาร์โค้ดและข้อความอยู่ในกรอบ<br><small style="opacity:.8">ตั้งให้ตรง · ระวังแสงสะท้อนจากเทป</small></div>
@@ -147,11 +160,12 @@ body.out .tabs,body.out .demo{display:none}
 
 <!-- Result -->
 <section class="screen" id="s-result" aria-label="ผลการตรวจ">
-<div class="rbar"><button class="back" id="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>กลับหน้าสแกน</button><span>ยกเลิกชิ้นนี้ แล้วสแกนใหม่</span></div>
+<div class="rbar"><button class="back" id="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>กลับหน้าสแกน</button><span>ข้อมูลชิ้นนี้ยังอยู่ กลับมาดูต่อได้</span></div>
 <div class="banner" id="banner"></div>
 <div class="parcel" id="parcel"></div>
 <div class="sec" id="todoHead">สิ่งที่ต้องทำก่อนรับฝาก</div>
 <ul class="todo" id="todo"></ul>
+<div class="shot" id="resShot" hidden><div class="sec" style="margin-top:18px">รูปที่ถ่าย</div><div class="cap2"><span>แตะรูปเพื่อขยาย</span></div><img id="resImg" alt="รูปจ่าหน้าที่ถ่ายไว้"></div>
 <div class="foot"><button class="btn blue" id="edit">แก้ข้อมูล</button><button class="btn red" id="done">ยืนยันรับฝาก</button></div>
 </section>
 
@@ -181,6 +195,7 @@ body.out .tabs,body.out .demo{display:none}
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="in">
 <h3 id="shT">ข้อมูลพัสดุ</h3>
 <div style="font-size:13.5px;color:var(--soft)" id="shNote">ตรวจสิ่งที่ระบบอ่านได้ แก้ถ้าไม่ถูกต้อง</div>
+<button class="jump" id="shJump" type="button" hidden>ดูรูปที่ถ่าย ↓</button>
 <div class="grid">
 <label class="f w">เลขพัสดุ<input id="trk" placeholder="EE123456789TH" autocomplete="off"></label>
 <label class="f">ประเทศปลายทาง<select id="country"></select></label>
@@ -192,8 +207,10 @@ body.out .tabs,body.out .demo{display:none}
 <label class="f">ประเภท<select id="category"><option value="gift">Gift</option><option value="merch">Merchandise</option><option value="doc">Documents</option><option value="sample">Sample</option><option value="other">Other</option></select></label>
 <label class="chk w"><input type="checkbox" id="company">ผู้รับเป็นบริษัทหรือร้านค้า</label>
 </div>
-<div style="display:flex;gap:10px;margin-top:12px"><button class="btn" id="shCancel" style="flex:1">ยกเลิก</button><button class="btn red" id="shOk" style="flex:2">ตรวจผล</button></div>
+<div class="shot" id="shShot" hidden><div class="cap2"><span><b>รูปที่ถ่าย</b> · ดูบริการ เลขพัสดุ ปลายทาง แล้วกรอกด้านบน</span><span>แตะเพื่อขยาย</span></div><img id="shImg" alt="รูปจ่าหน้าที่ถ่ายไว้"></div>
+<div class="shbtns"><button class="btn" id="shCancel" style="flex:1">ยกเลิก</button><button class="btn red" id="shOk" style="flex:2">ตรวจผล</button></div>
 </div></div>
+<div class="zoom" id="zoom" role="dialog" aria-modal="true" aria-label="รูปจ่าหน้าขนาดใหญ่"><button class="x" id="zoomX">ปิด</button><img id="zoomImg" alt="รูปจ่าหน้าขนาดใหญ่"><div class="zh">แตะรูปเพื่อซูมเข้า/ออก · เลื่อนเพื่อดูส่วนอื่น</div></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -251,7 +268,7 @@ try{hist=JSON.parse(localStorage.getItem('slc_hist')||'[]')}catch(e){hist=[]}
 const save=()=>{try{localStorage.setItem('slc_hist',JSON.stringify(hist.slice(0,50)))}catch(e){}};
 const toast=t=>{const x=$('toast');x.textContent=t;x.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>x.style.display='none',2600)};
 
-function go(s){document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('on',e.id==='s-'+s));
+function go(s){if(s==='scan'&&typeof drawPend==='function')drawPend();document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('on',e.id==='s-'+s));
  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.s===(s==='result'?'scan':s)));window.scrollTo(0,0)}
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{if(t.dataset.s==='scan'&&cur)go('result');else go(t.dataset.s);if(t.dataset.s==='hist')drawHist()}));
 
@@ -280,13 +297,27 @@ function drawResult(){
 $('todo').addEventListener('change',e=>{const id=e.target.dataset.id;if(!id)return;e.target.checked?done.add(id):done.delete(id);drawResult()});
 $('todo').addEventListener('click',e=>{const a=e.target.dataset&&e.target.dataset.a;if(a==='edit')openSheet('แก้ข้อมูล หรือเปลี่ยนบริการ');if(a==='reject')finish('stop')});
 $('edit').addEventListener('click',()=>openSheet('แก้ข้อมูลพัสดุ'));
-$('back').addEventListener('click',()=>{cur=null;done.clear();resetVf();go('scan');toast('ยกเลิกชิ้นนี้แล้ว สแกนชิ้นใหม่ได้เลย')});
+/* the photo of the parcel being checked stays until the parcel is finished or cancelled */
+let shot=null;
+function setShot(url){if(shot&&shot!==url)URL.revokeObjectURL(shot);shot=url||null;drawShot()}
+function drawShot(){$('resShot').hidden=$('shShot').hidden=$('shJump').hidden=!shot;if(shot){$('resImg').src=shot;$('shImg').src=shot}}
+function drawPend(){const on=!!cur;$('pend').classList.toggle('on',on);
+ if(on)$('pendTxt').innerHTML=`<b>ชิ้นนี้ยังตรวจไม่เสร็จ</b><br>${esc(cur.trk||'ไม่มีเลขพัสดุ')}${cur.c?' · '+esc(NAME[cur.c]||cur.c):''}`}
+function clearCur(){cur=null;done.clear();setShot(null);resetVf();drawPend()}
+$('back').addEventListener('click',()=>{go('scan');drawPend()});
+$('resume').addEventListener('click',()=>{if(cur){drawResult();go('result')}});
+$('cancelCur').addEventListener('click',()=>{clearCur();toast('ยกเลิกชิ้นนี้แล้ว สแกนชิ้นใหม่ได้เลย')});
+const openZoom=()=>{if(!shot)return;$('zoomImg').src=shot;$('zoom').classList.remove('big');$('zoom').classList.add('on');$('zoomX').focus()};
+$('resImg').addEventListener('click',openZoom);$('shImg').addEventListener('click',openZoom);
+$('zoomImg').addEventListener('click',()=>$('zoom').classList.toggle('big'));
+$('zoomX').addEventListener('click',()=>$('zoom').classList.remove('on'));
+$('shJump').addEventListener('click',()=>$('shShot').scrollIntoView({behavior:'smooth',block:'start'}));
 $('done').addEventListener('click',()=>finish(cur.firstLv==='ok'?'ok':'fix'));
 function finish(k){
  hist.unshift({t:new Date().toTimeString().slice(0,5),trk:cur.trk||'—',c:cur.c,s:cur.s,k});save();
  logScan({office:me.office||'',country:cur.c,service:cur.s,first_level:cur.firstLv||null,outcome:k,rule_ids:cur.firstIds||[],source:cur.via||'manual'});
  toast(k==='stop'?'บันทึก: ปฏิเสธรับฝาก':'บันทึก: รับฝากแล้ว '+(cur.trk||''));
- cur=null;done.clear();resetVf();drawStats();go('scan');
+ clearCur();drawStats();go('scan');
 }
 function drawStats(){const today=hist,n=k=>today.filter(h=>h.k===k).length;
  $('stats').innerHTML=[['ตรวจแล้ว',today.length,'var(--ink)'],['ผ่านทันที',n('ok'),'var(--ok)'],['แก้แล้วผ่าน',n('fix'),'#a06c00'],['ปฏิเสธ',n('stop'),'var(--stop)']]
@@ -305,13 +336,13 @@ function openSheet(note){const d=cur||{};$('shNote').textContent=note||'ตร�
 const closeSheet=()=>$('sheet').classList.remove('on');
 $('shCancel').addEventListener('click',closeSheet);
 $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('zoom').classList.contains('on'))$('zoom').classList.remove('on');else closeSheet()});
 $('shOk').addEventListener('click',()=>{
  const d={trk:$('trk').value.trim().toUpperCase(),c:$('country').value,s:$('service').value,items:$('items').value.trim().toUpperCase(),v:parseFloat($('value').value),
   cur:$('currency').value,o:$('origin').value.trim().toUpperCase(),cat:$('category').value,co:$('company').checked};
  if(!d.c||!d.s){$('shNote').textContent='กรุณาเลือกประเทศปลายทางและบริการ';return}
- d.it=' '+d.items+' ';const first=cur&&cur.firstLv,ids=cur&&cur.firstIds;d.via=(cur&&cur.via)||'manual';if(cur){d.src=cur.src;d.hs=cur.hs}cur=d;if(first){cur.firstLv=first;cur.firstIds=ids}closeSheet();drawResult();go('result')});
-$('manual').addEventListener('click',()=>{cur=null;done.clear();openSheet('กรอกข้อมูลจากจ่าหน้า')});
+ d.it=' '+d.items+' ';const first=cur&&cur.firstLv,ids=cur&&cur.firstIds;d.via=(cur&&cur.via)||(shot?'photo':'manual');if(cur){d.src=cur.src;d.hs=cur.hs}else if(shot)d.src='photo';cur=d;if(first){cur.firstLv=first;cur.firstIds=ids}closeSheet();drawResult();go('result')});
+$('manual').addEventListener('click',()=>{cur=null;done.clear();setShot(null);drawPend();openSheet('กรอกข้อมูลจากจ่าหน้า')});
 
 /* ---------- tracking number (UPU S10 check digit) ---------- */
 const W8=[8,6,4,2,3,5,9,7];
@@ -356,7 +387,7 @@ $('samples').innerHTML=SAMPLES.map((s,i)=>`<button class="chip" data-i="${i}">${
 const vfInner=()=>$('vf').querySelector('#vfIn, img, .mini');
 function setVf(node){const old=vfInner();if(old)old.replaceWith(node)}
 function resetVf(){const d=document.createElement('div');d.className='hint';d.id='vfIn';d.innerHTML='ถ่ายทีละใบ ให้บาร์โค้ดและข้อความอยู่ในกรอบ<br><small style="opacity:.8">ตั้งให้ตรง · ระวังแสงสะท้อนจากเทป</small>';setVf(d);$('status').textContent=''}
-$('samples').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const s=SAMPLES[+b.dataset.i];
+$('samples').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const s=SAMPLES[+b.dataset.i];cur=null;done.clear();setShot(null);drawPend();
  const m=document.createElement('div');m.className='mini';m.innerHTML=s.rows.map(r=>`<div><b>${esc(r[0])}</b>${esc(r[1])}</div>`).join('');setVf(m);
  $('vf').classList.add('busy');$('status').textContent='กำลังอ่านจ่าหน้า…';
  setTimeout(()=>{$('vf').classList.remove('busy');cur=parse(s.rows.map(r=>r[0]+' '+r[1]).join('\n'));if(s.dp)cur.src='photo';cur.via='sample';done.clear();
@@ -378,7 +409,7 @@ function rot(img,deg){const c=document.createElement('canvas'),w=img.naturalWidt
  const o=new Image();o.src=c.toDataURL('image/jpeg',.92);return o}
 
 async function onPhoto(e){const f=e.target.files&&e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);
- const img=new Image();img.alt='ภาพจ่าหน้าที่ถ่าย';img.src=url;setVf(img);cur=null;done.clear();
+ const img=new Image();img.alt='ภาพจ่าหน้าที่ถ่าย';img.src=url;setVf(img);cur=null;done.clear();setShot(url);drawPend();
  $('vf').classList.add('busy');$('status').textContent='กำลังอ่านจ่าหน้า…';const t0=performance.now();
  try{
   await img.decode().catch(()=>{});
@@ -396,7 +427,7 @@ async function onPhoto(e){const f=e.target.files&&e.target.files[0];if(!f)return
   if(!window.Tesseract)openSheet((trk?'ได้เลขพัสดุจากบาร์โค้ดแล้ว ':'')+'กรอกข้อมูลที่เหลือจากรูป (เวอร์ชันติดตั้งจะอ่านข้อความให้)');
   else if(!p.c||!p.s)openSheet('ระบบอ่านไม่ครบ ตรวจและเติมข้อมูล เช่น บริการ');else{drawResult();go('result')}
  }catch(err){$('status').textContent='อ่านภาพไม่สำเร็จ กรอกข้อมูลเองได้';openSheet('กรอกข้อมูลจากรูป')}
- finally{$('vf').classList.remove('busy');e.target.value='';setTimeout(()=>URL.revokeObjectURL(url),60000)}}
+ finally{$('vf').classList.remove('busy');e.target.value='';drawPend()}}
 $('photo').addEventListener('change',onPhoto);$('gallery').addEventListener('change',onPhoto);
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(err){}}
 
