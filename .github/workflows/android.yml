@@ -49,16 +49,35 @@ jobs:
           done
           rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 
-      - name: Use the fixed signing key (so a new APK installs over the old one)
+      - name: Use the fixed signing key and a rising version number
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            mkdir -p ~/.android && echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
-            echo "Using fixed signing key"
-          else
-            echo "::warning::Secret ANDROID_DEBUG_KEYSTORE not set: this APK has a new signature and must replace the app by uninstalling first"
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Secret ANDROID_DEBUG_KEYSTORE is missing, so the APK would not install over the old one"; exit 1
           fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/slc.keystore"
+          echo "Key in the secret:"
+          keytool -list -keystore "$RUNNER_TEMP/slc.keystore" -storepass android | grep -E "PrivateKeyEntry|SHA-256|SHA256"
+          G=android/app/build.gradle
+          # Each build gets a higher versionCode, so Android treats it as an update
+          sed -i -E "s/versionCode [0-9]+/versionCode ${GITHUB_RUN_NUMBER}/; s/versionName \"[^\"]*\"/versionName \"1.0.${GITHUB_RUN_NUMBER}\"/" $G
+          # Sign with the key from the secret explicitly, not whatever ~/.android holds
+          cat >> $G <<GRADLE
+
+          android {
+              signingConfigs {
+                  debug {
+                      storeFile file("$RUNNER_TEMP/slc.keystore")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+              buildTypes { debug { signingConfig signingConfigs.debug } }
+          }
+          GRADLE
+          grep -E "versionCode|versionName" $G
 
       - name: Build APK
         working-directory: android
@@ -66,6 +85,9 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk ../SmartLabelCheck.apk
+
+      - name: Show which key signed the APK
+        run: keytool -printcert -jarfile SmartLabelCheck.apk | grep -E "Owner|SHA256"
 
       - name: Publish APK to the android-latest release
         env:
