@@ -86,6 +86,10 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 .hist{list-style:none;margin:0;padding:0}
 .hist li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:12px 2px;border-bottom:1px solid var(--line)}
 .hist small{color:var(--soft);font-size:13px}
+.hist li.hrow{grid-template-columns:56px minmax(0,1fr) auto;align-items:center;cursor:pointer}
+.hist .th{width:56px;height:56px;border-radius:8px;object-fit:cover;background:#e8ecf4;border:1px solid var(--line);display:grid;place-items:center;color:var(--soft);font-size:11px;text-align:center}
+.hist .day{list-style:none;display:block;border:0;padding:14px 2px 4px;font-size:13px;font-weight:600;color:var(--soft)}
+#hIss li.s{color:var(--stop)}#hIss li.w{color:#8a5a00}#hIss li.o{color:var(--ok)}
 .tag{font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;white-space:nowrap;align-self:start}
 .g-ok{background:#e4f4e9;color:var(--ok)}.g-fix{background:#fff3cc;color:#7a5300}.g-stop{background:#fde6e7;color:var(--stop)}
 .rule{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
@@ -223,7 +227,7 @@ body.out .tabs,body.out .demo{display:none}
 
 <!-- History -->
 <section class="screen" id="s-hist" aria-label="ประวัติ">
-<div class="sec" style="margin-top:4px">ประวัติการตรวจวันนี้</div>
+<div class="sec" style="margin-top:4px">ประวัติการตรวจ · แตะรายการเพื่อดูรูปและผลตรวจ</div>
 <ul class="hist" id="hist"></ul>
 </section>
 
@@ -265,6 +269,14 @@ body.out .tabs,body.out .demo{display:none}
 <div class="shbtns"><button class="btn" id="shCancel" style="flex:1">ยกเลิก</button><button class="btn red" id="shOk" style="flex:2">ตรวจผล</button></div>
 </div></div>
 <div class="zoom" id="zoom" role="dialog" aria-modal="true" aria-label="รูปจ่าหน้าขนาดใหญ่"><button class="x" id="zoomX">ปิด</button><img id="zoomImg" alt="รูปจ่าหน้าขนาดใหญ่"><div class="zh">แตะรูปเพื่อซูมเข้า/ออก · เลื่อนเพื่อดูส่วนอื่น</div></div>
+<div class="msheet" id="hsheet" role="dialog" aria-modal="true" aria-labelledby="hTitle"><div class="in">
+<div style="display:flex;justify-content:space-between;align-items:center"><span class="sec" style="margin:0" id="hWhen"></span><button class="btn" id="hClose" style="min-height:40px">ปิด</button></div>
+<h3 id="hTitle"></h3><div id="hTag"></div>
+<div class="shot" id="hShot" hidden><div class="cap2"><span>รูปที่ถ่าย</span><span>แตะเพื่อขยาย</span></div><img id="hImg" alt="รูปจ่าหน้าที่ถ่ายไว้"></div>
+<p id="hNoShot" class="cap2" style="font-size:13px;color:var(--soft)" hidden>ไม่มีรูป (กรอกเอง หรือบันทึกก่อนแอปเวอร์ชันนี้)</p>
+<dl id="hMeta"></dl>
+<div class="sec">ผลตรวจตอนสแกน</div><ul id="hIss"></ul>
+</div></div>
 <div class="msheet" id="msheet" role="dialog" aria-modal="true" aria-labelledby="mTitle"><div class="in">
 <div style="display:flex;justify-content:space-between;align-items:center"><span class="sec" style="margin:0" id="mKind">บันทึกสั่งการ</span><button class="btn" id="mClose" style="min-height:40px">ปิด</button></div>
 <h3 id="mTitle"></h3><dl id="mMeta"></dl><div id="mNote"></div>
@@ -390,6 +402,7 @@ function clearCur(){cur=null;done.clear();setShot(null);resetVf();drawPend()}
 $('back').addEventListener('click',()=>{if(bItem){leaveItem();return}go('scan');drawPend()});
 $('resume').addEventListener('click',()=>{if(batch){go('batch');return}if(cur){drawResult();go('result')}});
 $('cancelCur').addEventListener('click',()=>{if(batch){cancelBatch();return}clearCur();toast('ยกเลิกชิ้นนี้แล้ว สแกนชิ้นใหม่ได้เลย')});
+const zoomSrc=src=>{if(!src)return;$('zoomImg').src=src;$('zoom').classList.remove('big');$('zoom').classList.add('on');$('zoomX').focus()};
 const openZoom=()=>{if(!shot)return;$('zoomImg').src=shot;$('zoom').classList.remove('big');$('zoom').classList.add('on');$('zoomX').focus()};
 $('resImg').addEventListener('click',openZoom);$('shImg').addEventListener('click',openZoom);
 $('zoomImg').addEventListener('click',()=>$('zoom').classList.toggle('big'));
@@ -398,16 +411,46 @@ $('shJump').addEventListener('click',()=>$('shShot').scrollIntoView({behavior:'s
 $('done').addEventListener('click',()=>{if(bItem){leaveItem();return}finish(cur.firstLv==='ok'?'ok':'fix')});
 function finish(k){
  if(bItem){if(k==='stop')bItem.rejected=true;leaveItem();toast(k==='stop'?'แยกชิ้นนี้ออก: ปฏิเสธรับฝาก':'');return}
- hist.unshift({t:new Date().toTimeString().slice(0,5),trk:cur.trk||'—',c:cur.c,s:cur.s,k});save();
+ const keep=shot;shot=null;addHist(cur,done,k,keep);
  logScan({office:me.office||'',country:cur.c,service:cur.s,first_level:cur.firstLv||null,outcome:k,rule_ids:cur.firstIds||[],source:cur.via||'manual'});
  toast(k==='stop'?'บันทึก: ปฏิเสธรับฝาก':'บันทึก: รับฝากแล้ว '+(cur.trk||''));
  clearCur();drawStats();go('scan');
 }
-function drawStats(){const today=hist,n=k=>today.filter(h=>h.k===k).length;
+function drawStats(){const td=new Date().toDateString(),today=hist.filter(h=>!h.d||new Date(h.d).toDateString()===td),n=k=>today.filter(h=>h.k===k).length;
  $('stats').innerHTML=[['ตรวจแล้ว',today.length,'var(--ink)'],['ผ่านทันที',n('ok'),'var(--ok)'],['แก้แล้วผ่าน',n('fix'),'#a06c00'],['ปฏิเสธ',n('stop'),'var(--stop)']]
   .map(s=>`<div class="stat"><b style="color:${s[2]}">${s[1]}</b><span>${s[0]}</span></div>`).join('')}
-function drawHist(){const L={ok:['ผ่าน','g-ok'],fix:['แก้แล้วผ่าน','g-fix'],stop:['ปฏิเสธ','g-stop']};
- $('hist').innerHTML=hist.length?hist.map(h=>`<li><div><b>${esc(h.trk)}</b><br><small>${esc(h.t)} น. · ${esc(NAME[h.c]||h.c)} · ${esc(SVC[h.s]||h.s)}</small></div><span class="tag ${L[h.k][1]}">${L[h.k][0]}</span></li>`).join(''):'<li class="empty" style="display:block;border:0">ยังไม่มีพัสดุที่ตรวจวันนี้</li>'}
+/* history: each checked parcel, with its photo kept on this device only (IndexedDB) */
+const ld=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const HL={ok:['ผ่าน','g-ok'],fix:['แก้แล้วผ่าน','g-fix'],stop:['ปฏิเสธ','g-stop']};
+const idb=(()=>{let p;return()=>p||(p=new Promise((ok,no)=>{try{const r=indexedDB.open('slc',1);r.onupgradeneeded=()=>r.result.createObjectStore('shots');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}))})();
+const idbDo=(mode,fn)=>idb().then(db=>new Promise((ok,no)=>{const tx=db.transaction('shots',mode),st=tx.objectStore('shots');const r=fn(st);tx.oncomplete=()=>ok(r&&r.result);tx.onerror=()=>no(tx.error)}));
+function shrink(url){return new Promise(ok=>{const im=new Image();im.onload=()=>{const m=1400,k=Math.min(1,m/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>ok(b),'image/jpeg',.72)};im.onerror=()=>ok(null);im.src=url})}
+function addHist(d,doneSet,k,url){const a=assess(d,doneSet),id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ const iss=(d.firstIds?a.res.filter(x=>x.lv==='ok'||d.firstIds.includes(x.id)):a.res).map(x=>({lv:x.lv,t:x.t,memo:x.memo||'',did:doneSet.has(x.id)}));
+ hist.unshift({id,d:new Date().toISOString(),t:new Date().toTimeString().slice(0,5),trk:d.trk||'—',c:d.c,s:d.s,k,items:d.items||'',hs:d.hs||'',v:d.v,cur:d.cur||'',o:d.o||'',w:d.w||0,iss,pic:!!url});
+ const gone=hist.slice(50);hist=hist.slice(0,50);save();
+ gone.forEach(h=>h.pic&&idbDo('readwrite',st=>st.delete(h.id)).catch(()=>{}));
+ if(url)shrink(url).then(b=>b&&idbDo('readwrite',st=>st.put(b,id))).catch(()=>{}).finally(()=>{URL.revokeObjectURL(url);if($('s-hist').classList.contains('on'))drawHist()})}
+let hUrls=[];
+function drawHist(){hUrls.forEach(u=>URL.revokeObjectURL(u));hUrls=[];let day='';const td=new Date().toDateString();
+ $('hist').innerHTML=hist.length?hist.map((h,i)=>{const dd=h.d?new Date(h.d).toDateString():td,lab=dd===td?'วันนี้':thd(ld(h.d));
+  const head=lab!==day?(day=lab,`<li class="day">${esc(lab)}</li>`):'';
+  return head+`<li class="hrow" data-h="${i}" tabindex="0" role="button" aria-label="ดูรายละเอียด ${esc(h.trk)}"><span class="th" data-pic="${h.pic?esc(h.id):''}">${h.pic?'':'ไม่มีรูป'}</span><div><b>${esc(h.trk)}</b><br><small>${esc(h.t)} น. · ${esc(NAME[h.c]||h.c)} · ${esc(SVC[h.s]||h.s)}</small></div><span class="tag ${HL[h.k][1]}">${HL[h.k][0]}</span></li>`}).join(''):'<li class="empty" style="display:block;border:0">ยังไม่มีพัสดุที่ตรวจ</li>';
+ $('hist').querySelectorAll('[data-pic]').forEach(el=>{const id=el.dataset.pic;if(!id)return;idbDo('readonly',st=>st.get(id)).then(b=>{if(!b){el.textContent='ไม่มีรูป';return}const u=URL.createObjectURL(b);hUrls.push(u);el.outerHTML=`<img class="th" src="${u}" alt="">`}).catch(()=>{el.textContent='ไม่มีรูป'})})}
+let hUrl=null;
+function openHist(i){const h=hist[i];if(!h)return;
+ $('hWhen').textContent=(h.d?thd(ld(h.d))+' · ':'')+h.t+' น.';$('hTitle').textContent=h.trk;
+ $('hTag').innerHTML=`<span class="tag ${HL[h.k][1]}">${HL[h.k][0]}</span>`;
+ $('hMeta').innerHTML=`<dt>ปลายทาง</dt><dd>${esc(NAME[h.c]||h.c||'—')}</dd><dt>บริการ</dt><dd>${esc(SVC[h.s]||h.s||'—')}</dd>`+(h.items!==undefined?`<dt>สิ่งของ</dt><dd>${esc(h.items||'—')}${h.hs?' · HS '+esc(h.hs):''}</dd><dt>มูลค่า</dt><dd>${h.v==null||isNaN(h.v)?'—':esc(h.v)+' '+esc(h.cur)} · origin ${esc(h.o||'—')}</dd><dt>น้ำหนัก</dt><dd>${h.w>0?esc(h.w)+' กก.':'—'}</dd>`:'');
+ $('hIss').innerHTML=h.iss?(h.iss.length?h.iss.map(x=>`<li class="${x.lv==='stop'?'s':x.lv==='ok'?'o':'w'}">${x.lv==='stop'?'หยุด: ':x.lv==='ok'?'✓ ':''}${esc(x.t)}${x.lv==='warn'?(x.did?' <small>· ทำแล้ว</small>':''):''}${memoLink(x.memo)}</li>`).join(''):'<li class="o">ไม่พบเงื่อนไขพิเศษ</li>'):'<li>ไม่มีรายละเอียด (บันทึกก่อนแอปเวอร์ชันนี้)</li>';
+ if(hUrl){URL.revokeObjectURL(hUrl);hUrl=null}$('hShot').hidden=true;$('hNoShot').hidden=!!h.pic;
+ if(h.pic)idbDo('readonly',st=>st.get(h.id)).then(b=>{if(!b){$('hNoShot').hidden=false;return}hUrl=URL.createObjectURL(b);$('hImg').src=hUrl;$('hShot').hidden=false}).catch(()=>{$('hNoShot').hidden=false});
+ $('hsheet').classList.add('on');$('hClose').focus()}
+$('hist').addEventListener('click',e=>{const r=e.target.closest('[data-h]');if(r)openHist(+r.dataset.h)});
+$('hist').addEventListener('keydown',e=>{const r=e.target.closest('[data-h]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openHist(+r.dataset.h)}});
+$('hImg').addEventListener('click',()=>zoomSrc(hUrl));
+$('hClose').addEventListener('click',()=>$('hsheet').classList.remove('on'));
+$('hsheet').addEventListener('click',e=>{if(e.target.id==='hsheet')$('hsheet').classList.remove('on')});
 /* instruction memos the rules come from (table public.memos) */
 let MEMOS={};
 const thd=s=>{try{return s?new Date(s+'T00:00:00').toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'}):''}catch(e){return s||''}};
@@ -440,7 +483,7 @@ $('trk').addEventListener('input',()=>{const s=svcFromTrk($('trk').value);if(s&&
 $('service').addEventListener('change',()=>{$('service').dataset.auto=''});
 $('shCancel').addEventListener('click',closeSheet);
 $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('msheet').classList.contains('on'))$('msheet').classList.remove('on');else if($('zoom').classList.contains('on'))$('zoom').classList.remove('on');else closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('zoom').classList.contains('on'))$('zoom').classList.remove('on');else if($('msheet').classList.contains('on'))$('msheet').classList.remove('on');else if($('hsheet').classList.contains('on'))$('hsheet').classList.remove('on');else closeSheet()});
 $('shOk').addEventListener('click',()=>{
  const d={trk:$('trk').value.trim().toUpperCase(),c:$('country').value,s:$('service').value,items:$('items').value.trim().toUpperCase(),v:parseFloat($('value').value),
   cur:$('currency').value,o:$('origin').value.trim().toUpperCase(),cat:$('category').value,co:$('company').checked,w:parseFloat($('weight').value)};
@@ -569,9 +612,9 @@ function leaveItem(silent){const it=bItem;if(!it)return;it.p=cur;it.done=new Set
 function cancelBatch(){if(!batch)return;batch.items.forEach(i=>URL.revokeObjectURL(i.url));batch=null;bItem=null;cur=null;done.clear();shot=null;resetVf();drawPend();
  $('multiT').textContent='รับฝากหลายชิ้น';go('scan');toast('ยกเลิกชุดนี้แล้ว')}
 function acceptBatch(){let a=0,r=0;batch.items.forEach(it=>{const d=it.p;if(!d)return;const k=it.rejected?'stop':(d.firstLv==='ok'?'ok':'fix');it.rejected?r++:a++;
-  hist.unshift({t:new Date().toTimeString().slice(0,5),trk:d.trk||'—',c:d.c,s:d.s,k});
+  addHist(d,it.done,k,it.url);it.kept=true;
   logScan({office:me.office||'',country:d.c,service:d.s,first_level:d.firstLv||null,outcome:k,rule_ids:d.firstIds||[],source:'photo'})});
- save();batch.items.forEach(i=>URL.revokeObjectURL(i.url));batch=null;bItem=null;$('multiT').textContent='รับฝากหลายชิ้น';drawStats();drawPend();go('scan');
+ save();batch.items.forEach(i=>{if(!i.kept)URL.revokeObjectURL(i.url)});batch=null;bItem=null;$('multiT').textContent='รับฝากหลายชิ้น';drawStats();drawPend();go('scan');
  toast(`บันทึกแล้ว: รับฝาก ${a} ชิ้น`+(r?` · ปฏิเสธ ${r} ชิ้น`:''))}
 const sheetGone=()=>{if(bItem&&!$('s-result').classList.contains('on'))leaveItem(true)};
 $('shCancel').addEventListener('click',sheetGone);$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')sheetGone()});
