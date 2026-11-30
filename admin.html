@@ -68,7 +68,7 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:60
 <div class="hrow"><h1>SmartLabel <span>Check</span> · ผู้ดูแล</h1>
 <div class="who"><span id="who"></span><a class="btn blue" href="./" style="text-decoration:none;display:inline-flex;align-items:center">ไปหน้าสแกน</a><button class="btn" id="logout" hidden>ออกจากระบบ</button></div></div>
 <nav id="nav" hidden>
-<button class="on" data-p="stats">สถิติ</button><button data-p="rules">ตารางกฎ</button><button data-p="users">ผู้ใช้</button><button data-p="audit">ประวัติการแก้กฎ</button>
+<button class="on" data-p="stats">สถิติ</button><button data-p="rules">ตารางกฎ</button><button data-p="memos">บันทึกสั่งการ</button><button data-p="users">ผู้ใช้</button><button data-p="audit">ประวัติการแก้กฎ</button>
 </nav>
 </header>
 
@@ -101,6 +101,12 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:60
 <section class="panel" id="p-rules">
 <div class="tools"><button class="btn red" id="newRule">+ เพิ่มกฎ</button><label class="chk"><input type="checkbox" id="showOff">แสดงกฎที่ปิดใช้งาน</label></div>
 <div class="card scroll"><table id="ruleTable"></table></div>
+</section>
+
+<!-- Memos -->
+<section class="panel" id="p-memos">
+<div class="tools"><button class="btn red" id="newMemo">+ เพิ่มบันทึก</button><span class="muted">พนักงานเห็นข้อมูลนี้เมื่อแตะ "ตามบันทึกที่…" ในหน้าผลตรวจ</span></div>
+<div class="card scroll"><table id="memoTable"></table></div>
 </section>
 
 <!-- Users -->
@@ -144,13 +150,30 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:60
 <label class="f">น้ำหนักไม่เกิน (กก.)<input id="f_max_weight" type="number" step="0.001"></label>
 <label class="f">ประเภทที่ต้องเป็น<select id="f_require_category"><option value="">ไม่กำหนด</option><option value="gift">Gift</option><option value="merch">Merchandise</option><option value="doc">Documents</option><option value="sample">Sample</option><option value="other">Other</option></select></label>
 <label class="f">ข้อความเมื่อผ่าน<input id="f_ok_text"></label>
-<label class="f w">อ้างอิงบันทึกสั่งการ<input id="f_source" placeholder="เลขที่ / วันที่บันทึก"></label>
+<label class="f w">บันทึกสั่งการที่เป็นที่มา (พนักงานเห็นในหน้าผลตรวจ)<select id="f_memo_id"><option value="">— ยังไม่ระบุ —</option></select></label>
+<label class="f w">หมายเหตุภายใน (พนักงานไม่เห็น)<input id="f_source"></label>
 <label class="chk w"><input type="checkbox" id="f_active">เปิดใช้งาน</label>
 </div>
 <div class="err" id="shErr" role="alert"></div>
 <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn red" id="shSave">บันทึก</button><button class="btn" id="shCancel">ยกเลิก</button><button class="btn" id="shDel" style="margin-left:auto;color:var(--stop)">ลบกฎนี้</button></div>
 </div></div>
 
+<div class="sheet" id="msheet" role="dialog" aria-modal="true" aria-labelledby="mT"><div class="in">
+<h3 id="mT">บันทึกสั่งการ</h3>
+<div class="form">
+<label class="f">รหัสในระบบ<input id="m_id" placeholder="เช่น M3611" maxlength="20"></label>
+<label class="f">ประเภท<input id="m_kind" placeholder="บันทึกข้อความ (ด่วนที่สุด) / ประกาศ"></label>
+<label class="f">ที่<input id="m_doc_no" placeholder="ปณท บร.(จร.)/3611"></label>
+<label class="f">ลงวันที่ (ค.ศ.)<input id="m_doc_date" type="date"></label>
+<label class="f w">เรื่อง<input id="m_title"></label>
+<label class="f">หน่วยงาน<input id="m_issuer"></label>
+<label class="f">มีผล<input id="m_effective"></label>
+<label class="f w">สาระสำคัญ (บรรทัดละข้อ)<textarea id="m_summary" rows="8"></textarea></label>
+<label class="f w">หมายเหตุ (แสดงเป็นกล่องเตือน)<input id="m_note"></label>
+</div>
+<div class="err" id="mErr" role="alert"></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn red" id="mSave">บันทึก</button><button class="btn" id="mCancel">ยกเลิก</button></div>
+</div></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -170,7 +193,7 @@ let me=null,rules=[],scans=[],users=[];
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.p));
- ({stats:loadStats,rules:loadRules,users:loadUsers,audit:loadAudit})[b.dataset.p]()}));
+ ({stats:loadStats,rules:loadRules,memos:loadMemos,users:loadUsers,audit:loadAudit})[b.dataset.p]()}));
 
 /* ---------- login ---------- */
 async function start(user){
@@ -210,14 +233,31 @@ $('csv').addEventListener('click',()=>{const cols=['created_at','office','countr
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='smartlabel-scans.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)});
 
 /* ---------- rules ---------- */
-async function loadRules(){const {data,error}=await sb.from('rules').select('*').order('sort').order('id');if(error){toast('โหลดกฎไม่ได้: '+error.message);return}rules=data;drawRules()}
+let memos=[];
+async function fetchMemos(){const {data}=await sb.from('memos').select('*').order('doc_date',{ascending:false});memos=data||[];
+ $('f_memo_id').innerHTML='<option value="">— ยังไม่ระบุ —</option>'+memos.map(m=>`<option value="${esc(m.id)}">${esc(m.doc_no)} · ${esc(m.title.slice(0,60))}</option>`).join('')}
+async function loadMemos(){await fetchMemos();if(!rules.length){const {data}=await sb.from('rules').select('id,memo_id');rules=data||[]}
+ $('memoTable').innerHTML='<tr><th>ที่</th><th>ลงวันที่</th><th>เรื่อง</th><th>กฎ</th></tr>'+memos.map(m=>`<tr class="click" data-m="${esc(m.id)}" tabindex="0"><td><b>${esc(m.doc_no)}</b></td><td>${m.doc_date?new Date(m.doc_date+'T00:00:00').toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'}):''}</td><td>${esc(m.title)}</td><td>${rules.filter(r=>r.memo_id===m.id).length}</td></tr>`).join('')}
+let editingMemo=null;
+function openMemo(m){editingMemo=m;const d=m||{};['id','kind','doc_no','doc_date','title','issuer','effective','note'].forEach(k=>$('m_'+k).value=d[k]||'');$('m_summary').value=(d.summary||[]).join('\n');
+ $('m_id').disabled=!!m;$('mErr').textContent='';$('mT').textContent=m?'แก้บันทึก '+m.doc_no:'เพิ่มบันทึกสั่งการ';$('msheet').classList.add('on')}
+$('memoTable').addEventListener('click',e=>{const tr=e.target.closest('tr[data-m]');if(tr)openMemo(memos.find(m=>m.id===tr.dataset.m))});
+$('memoTable').addEventListener('keydown',e=>{if(e.key==='Enter'){const tr=e.target.closest('tr[data-m]');if(tr)openMemo(memos.find(m=>m.id===tr.dataset.m))}});
+$('newMemo').addEventListener('click',()=>openMemo(null));
+$('mCancel').addEventListener('click',()=>$('msheet').classList.remove('on'));
+$('mSave').addEventListener('click',async()=>{const row={};['id','kind','doc_no','doc_date','title','issuer','effective','note'].forEach(k=>row[k]=$('m_'+k).value.trim());
+ row.summary=$('m_summary').value.split('\n').map(s=>s.trim()).filter(Boolean);row.doc_date=row.doc_date||null;row.id=row.id.toUpperCase();row.updated_at=new Date().toISOString();
+ if(!row.id||!row.doc_no||!row.title){$('mErr').textContent='ต้องมีรหัส เลขที่ และเรื่อง';return}
+ const {error}=editingMemo?await sb.from('memos').update(row).eq('id',editingMemo.id):await sb.from('memos').insert(row);
+ if(error){$('mErr').textContent='บันทึกไม่ได้: '+error.message;return}$('msheet').classList.remove('on');toast('บันทึกแล้ว');loadMemos()});
+async function loadRules(){await fetchMemos();const {data,error}=await sb.from('rules').select('*').order('sort').order('id');if(error){toast('โหลดกฎไม่ได้: '+error.message);return}rules=data;drawRules()}
 function drawRules(){const show=$('showOff').checked;const list=rules.filter(r=>show||r.active);
- $('ruleTable').innerHTML='<tr><th>รหัส</th><th>ระดับ</th><th>ใช้กับ</th><th>สิ่งที่ต้องทำ</th><th>แก้ล่าสุด</th></tr>'+list.map(r=>`<tr class="click" data-id="${esc(r.id)}" tabindex="0"><td><b>${esc(r.id)}</b></td><td><span class="tag ${!r.active?'g-off':r.level==='stop'?'g-stop':'g-warn'}">${!r.active?'ปิดอยู่':r.level==='stop'?'แดง':'เหลือง'}</span></td><td>${esc(r.scope)}</td><td>${esc(r.title)}</td><td class="muted">${dt(r.updated_at)}</td></tr>`).join('')}
+ $('ruleTable').innerHTML='<tr><th>รหัส</th><th>ระดับ</th><th>ใช้กับ</th><th>สิ่งที่ต้องทำ</th><th>บันทึกอ้างอิง</th><th>แก้ล่าสุด</th></tr>'+list.map(r=>`<tr class="click" data-id="${esc(r.id)}" tabindex="0"><td><b>${esc(r.id)}</b></td><td><span class="tag ${!r.active?'g-off':r.level==='stop'?'g-stop':'g-warn'}">${!r.active?'ปิดอยู่':r.level==='stop'?'แดง':'เหลือง'}</span></td><td>${esc(r.scope)}</td><td>${esc(r.title)}</td><td class="muted">${esc((memos.find(m=>m.id===r.memo_id)||{}).doc_no||'—')}</td><td class="muted">${dt(r.updated_at)}</td></tr>`).join('')}
 $('showOff').addEventListener('change',drawRules);
 $('ruleTable').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(tr)openRule(rules.find(r=>r.id===tr.dataset.id))});
 $('ruleTable').addEventListener('keydown',e=>{if(e.key==='Enter'){const tr=e.target.closest('tr[data-id]');if(tr)openRule(rules.find(r=>r.id===tr.dataset.id))}});
 $('newRule').addEventListener('click',()=>openRule(null));
-const TXT=['id','sort','level','fix','scope','title','reason','require_currency','require_origin','max_value','max_value_currency','max_weight','require_category','ok_text','source','keyword_mode','require_text'];
+const TXT=['id','sort','level','fix','scope','title','reason','require_currency','require_origin','max_value','max_value_currency','max_weight','require_category','ok_text','source','keyword_mode','require_text','memo_id'];
 const ARR=['countries','exclude_countries','services','keywords','label_keywords','categories'],BOOL=['require_value_gt0','forbid_company','active'];
 let editing=null;
 function openRule(r){editing=r;const d=r||{level:'warn',fix:'tick',active:true,sort:(Math.max(0,...rules.map(x=>x.sort))+10)};
@@ -225,7 +265,7 @@ function openRule(r){editing=r;const d=r||{level:'warn',fix:'tick',active:true,s
  TXT.forEach(k=>$('f_'+k).value=d[k]??'');ARR.forEach(k=>$('f_'+k).value=(d[k]||[]).join(', '));BOOL.forEach(k=>$('f_'+k).checked=!!d[k]);
  $('sheet').classList.add('on');(r?$('f_title'):$('f_id')).focus()}
 const close=()=>$('sheet').classList.remove('on');
-$('shCancel').addEventListener('click',close);document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+$('shCancel').addEventListener('click',close);document.addEventListener('keydown',e=>{if(e.key==='Escape'){close();$('msheet').classList.remove('on')}});
 $('shSave').addEventListener('click',async()=>{
  const row={};TXT.forEach(k=>{const v=$('f_'+k).value.trim();row[k]=v===''?null:v});
  ARR.forEach(k=>row[k]=$('f_'+k).value.split(',').map(s=>k==='categories'?s.trim().toLowerCase():s.trim().toUpperCase()).filter(Boolean));BOOL.forEach(k=>row[k]=$('f_'+k).checked);

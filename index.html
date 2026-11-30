@@ -124,6 +124,20 @@ body.out .tabs,body.out .demo{display:none}
 .zoom.big img{width:260%;cursor:zoom-out}
 .zoom .x{position:fixed;top:10px;right:10px;z-index:31;font:inherit;font-size:15px;font-weight:600;background:#fff;color:var(--ink);border:0;border-radius:999px;padding:8px 16px;min-height:44px;cursor:pointer}
 .zoom .zh{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);color:#c9d3ea;font-size:13px;background:rgba(0,0,0,.5);padding:4px 10px;border-radius:999px}
+.memo-link{display:block;margin-top:6px;font:inherit;font-size:13px;line-height:1.4;color:var(--blue);background:none;border:0;padding:4px 0;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.memo-link:focus-visible{outline:3px solid #f2b705;border-radius:4px}
+.memos{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.memo-card{font:inherit;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;color:var(--ink)}
+.memo-card b{display:block;color:var(--blue);font-size:14px}.memo-card span{display:block;font-size:13.5px;line-height:1.4;margin-top:2px}
+.memo-card small{color:var(--soft);font-size:12.5px}
+.msheet{position:fixed;inset:0;background:rgba(16,23,42,.5);z-index:25;display:none;align-items:flex-end;justify-content:center}
+.msheet.on{display:flex}
+.msheet .in{background:#fff;width:min(560px,100%);max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px 24px}
+.msheet h3{margin:4px 0 6px;font-size:17px;line-height:1.4}
+.msheet dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:14px;margin:8px 0 12px}
+.msheet dt{color:var(--soft)}.msheet dd{margin:0}
+.msheet ul{margin:4px 0 12px;padding-left:20px;font-size:14.5px;line-height:1.55}.msheet li{margin-bottom:6px}
+.msheet .warnnote{background:#fff6e0;border-left:5px solid var(--warn);padding:8px 10px;font-size:13.5px;border-radius:0 8px 8px 0;margin-bottom:12px}
 @media(prefers-reduced-motion:reduce){.vf.busy .scanline{animation:none;top:50%}}
 </style>
 </head>
@@ -180,8 +194,9 @@ body.out .tabs,body.out .demo{display:none}
 <div class="acct"><label class="f">ที่ทำการ / เคาน์เตอร์ของเครื่องนี้ (ใช้แยกสถิติ)<input id="office" maxlength="80" placeholder="เช่น ปณ.หลักสี่ เคาน์เตอร์ 2"></label>
 <div class="r"><button class="btn blue" id="saveOffice">บันทึกชื่อ</button><a class="btn" href="admin.html">หน้าผู้ดูแล</a></div></div>
 <div class="sec" style="margin-top:4px" id="rulesHead">ตารางกฎ · ผู้ดูแล: ฝ่ายบริการธุรกิจระหว่างประเทศ</div>
-<p class="muted" style="font-size:14px;color:var(--soft);margin:0 2px 12px">ระบบตัดสินจากตารางนี้เท่านั้น ทุกผลบอกได้ว่ามาจากกฎข้อไหน</p>
-<div id="rules"></div>
+<p class="muted" style="font-size:14px;color:var(--soft);margin:0 2px 12px">ระบบตัดสินจากตารางนี้เท่านั้น ทุกคำเตือนบอกได้ว่ามาจากบันทึกสั่งการฉบับไหน แตะเพื่อดูสาระสำคัญ</p>
+<div class="sec">บันทึกสั่งการที่ใช้</div><div class="memos" id="memos"></div>
+<div class="sec">กฎทั้งหมด</div><div id="rules"></div>
 </section>
 
 <nav class="tabs" aria-label="เมนูหลัก">
@@ -212,6 +227,12 @@ body.out .tabs,body.out .demo{display:none}
 <div class="shbtns"><button class="btn" id="shCancel" style="flex:1">ยกเลิก</button><button class="btn red" id="shOk" style="flex:2">ตรวจผล</button></div>
 </div></div>
 <div class="zoom" id="zoom" role="dialog" aria-modal="true" aria-label="รูปจ่าหน้าขนาดใหญ่"><button class="x" id="zoomX">ปิด</button><img id="zoomImg" alt="รูปจ่าหน้าขนาดใหญ่"><div class="zh">แตะรูปเพื่อซูมเข้า/ออก · เลื่อนเพื่อดูส่วนอื่น</div></div>
+<div class="msheet" id="msheet" role="dialog" aria-modal="true" aria-labelledby="mTitle"><div class="in">
+<div style="display:flex;justify-content:space-between;align-items:center"><span class="sec" style="margin:0" id="mKind">บันทึกสั่งการ</span><button class="btn" id="mClose" style="min-height:40px">ปิด</button></div>
+<h3 id="mTitle"></h3><dl id="mMeta"></dl><div id="mNote"></div>
+<div class="sec">สาระสำคัญ</div><ul id="mSum"></ul>
+<div class="sec">กฎในแอปที่มาจากบันทึกนี้</div><ul id="mRules"></ul>
+</div></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -293,7 +314,7 @@ function go(s){if(s==='scan'&&typeof drawPend==='function')drawPend();document.q
  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.s===(s==='result'?'scan':s)));window.scrollTo(0,0)}
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{if(t.dataset.s==='scan'&&cur)go('result');else go(t.dataset.s);if(t.dataset.s==='hist')drawHist()}));
 
-function evalp(d){const r=RULES.map(x=>{const y=runRule(x,d);return y&&{...y,id:x.id,src:x.source||''}}).filter(Boolean);const rank={stop:0,warn:1,ok:2};return r.sort((a,b)=>rank[a.lv]-rank[b.lv])}
+function evalp(d){const r=RULES.map(x=>{const y=runRule(x,d);return y&&{...y,id:x.id,memo:x.memo_id||''}}).filter(Boolean);const rank={stop:0,warn:1,ok:2};return r.sort((a,b)=>rank[a.lv]-rank[b.lv])}
 function drawResult(){
  const d=cur,res=evalp(d);
  if(d.src==='photo'){const CN={gift:'Gift',merch:'Merchandise',doc:'Documents',sample:'Commercial Sample',other:'Other'};res.splice(res.findIndex(x=>x.lv==='ok')<0?res.length:res.findIndex(x=>x.lv==='ok'),0,{lv:'warn',fix:'tick',id:'CN22',t:`ตรวจช่องที่ติ๊กบน CN22 ว่าเป็น ${CN[d.cat]}`,r:'ระบบอ่านช่องติ๊กจากภาพไม่ได้ ช่องนี้ใช้ตัดสินเงื่อนไขบางบริการ'})}
@@ -306,11 +327,11 @@ function drawResult(){
  const bad=res.filter(x=>x.lv!=='ok'),good=res.filter(x=>x.lv==='ok');
  $('todoHead').textContent=bad.length?'สิ่งที่ต้องทำก่อนรับฝาก':'ไม่มีรายการที่ต้องแก้';
  $('todo').innerHTML=bad.map(x=>{
-  if(x.lv==='stop')return `<li class="l-stop"><span class="ico i-stop">!</span><div><div class="t">${esc(x.t)}</div><small>${esc(x.r)} · กฎ ${x.id}${x.src?' · '+esc(x.src):''}</small><div class="acts"><button class="btn blue" data-a="edit">เปลี่ยนบริการ / แก้ข้อมูล</button><button class="btn" data-a="reject">ปฏิเสธรับฝาก</button></div></div></li>`;
-  if(x.fix==='data')return `<li class="l-warn"><span class="ico" style="background:#c98a00">!</span><div><div class="t">${esc(x.t)}</div><small>${esc(x.r)} · กฎ ${x.id}${x.src?' · '+esc(x.src):''}</small><div class="acts"><button class="btn blue" data-a="edit">แก้ข้อมูล</button></div></div></li>`;
+  if(x.lv==='stop')return `<li class="l-stop"><span class="ico i-stop">!</span><div><div class="t">${esc(x.t)}</div><small>${esc(x.r)}</small>${memoLink(x.memo)}<div class="acts"><button class="btn blue" data-a="edit">เปลี่ยนบริการ / แก้ข้อมูล</button><button class="btn" data-a="reject">ปฏิเสธรับฝาก</button></div></div></li>`;
+  if(x.fix==='data')return `<li class="l-warn"><span class="ico" style="background:#c98a00">!</span><div><div class="t">${esc(x.t)}</div><small>${esc(x.r)}</small>${memoLink(x.memo)}<div class="acts"><button class="btn blue" data-a="edit">แก้ข้อมูล</button></div></div></li>`;
   const on=done.has(x.id);
-  return `<li class="${on?'done':'l-warn'}"><input type="checkbox" data-id="${x.id}" ${on?'checked':''} aria-label="ทำแล้ว: ${esc(x.t)}"><div><div class="t">${esc(x.t)}</div><small>${esc(x.r)} · กฎ ${x.id}${x.src?' · '+esc(x.src):''}${on?' · ทำแล้ว':''}</small></div></li>`}).join('')+
-  good.map(x=>`<li class="done"><span class="ico i-ok">✓</span><div><div class="t">${esc(x.t)}</div><small>${x.r?esc(x.r)+' · ':''}กฎ ${x.id}</small></div></li>`).join('')||
+  return `<li class="${on?'done':'l-warn'}"><input type="checkbox" data-id="${x.id}" ${on?'checked':''} aria-label="ทำแล้ว: ${esc(x.t)}"><div><div class="t">${esc(x.t)}</div><small>${esc(x.r)}${on?' · ทำแล้ว':''}</small>${memoLink(x.memo)}</div></li>`}).join('')+
+  good.map(x=>`<li class="done"><span class="ico i-ok">✓</span><div><div class="t">${esc(x.t)}</div>${x.r?`<small>${esc(x.r)}</small>`:''}${memoLink(x.memo)}</div></li>`).join('')||
   `<li class="done"><span class="ico i-ok">✓</span><div><div class="t">ไม่พบเงื่อนไขพิเศษสำหรับปลายทางและบริการนี้</div><small>ตรวจตามขั้นตอนปกติ</small></div></li>`;
  $('done').disabled=lv!=='ok';$('done').textContent=lv==='ok'?'ยืนยันรับฝาก':lv==='stop'?'รับฝากไม่ได้':'ทำให้ครบก่อน';
  if(!cur.firstLv){cur.firstLv=lv;cur.firstIds=res.filter(x=>x.lv!=='ok').map(x=>x.id)}
@@ -345,7 +366,24 @@ function drawStats(){const today=hist,n=k=>today.filter(h=>h.k===k).length;
   .map(s=>`<div class="stat"><b style="color:${s[2]}">${s[1]}</b><span>${s[0]}</span></div>`).join('')}
 function drawHist(){const L={ok:['ผ่าน','g-ok'],fix:['แก้แล้วผ่าน','g-fix'],stop:['ปฏิเสธ','g-stop']};
  $('hist').innerHTML=hist.length?hist.map(h=>`<li><div><b>${esc(h.trk)}</b><br><small>${esc(h.t)} น. · ${esc(NAME[h.c]||h.c)} · ${esc(SVC[h.s]||h.s)}</small></div><span class="tag ${L[h.k][1]}">${L[h.k][0]}</span></li>`).join(''):'<li class="empty" style="display:block;border:0">ยังไม่มีพัสดุที่ตรวจวันนี้</li>'}
-function drawRules(){$('rules').innerHTML=RULES.map(r=>`<div class="rule"><div class="h"><span>${esc(r.id)} · ${esc(r.scope)}</span><span class="tag ${r.level==='stop'?'g-stop':'g-fix'}">${r.level==='stop'?'แดง':'เหลือง'}</span></div><p>${esc(r.title)}${r.reason?' · '+esc(r.reason.replace('{kw}','…')):''}</p></div>`).join('')||'<p class="empty">ยังไม่มีกฎในระบบ</p>'}
+/* instruction memos the rules come from (table public.memos) */
+let MEMOS={};
+const thd=s=>{try{return s?new Date(s+'T00:00:00').toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'}):''}catch(e){return s||''}};
+const memoLine=m=>`${m.kind&&m.kind.startsWith('ประกาศ')?'ตาม':'ตามบันทึกที่ '}${m.doc_no}${m.doc_date?' ลงวันที่ '+thd(m.doc_date):''} เรื่อง ${m.title}`;
+function memoLink(id){const m=MEMOS[id];return m?`<button class="memo-link" type="button" data-memo="${esc(id)}">${esc(memoLine(m))} ›</button>`:''}
+function openMemo(id){const m=MEMOS[id];if(!m)return;$('mKind').textContent=m.kind||'บันทึกสั่งการ';$('mTitle').textContent='เรื่อง '+m.title;
+ $('mMeta').innerHTML=`<dt>ที่</dt><dd>${esc(m.doc_no)}</dd>${m.doc_date?`<dt>ลงวันที่</dt><dd>${esc(thd(m.doc_date))}</dd>`:''}${m.issuer?`<dt>หน่วยงาน</dt><dd>${esc(m.issuer)}</dd>`:''}${m.effective?`<dt>มีผล</dt><dd>${esc(m.effective)}</dd>`:''}`;
+ $('mNote').innerHTML=m.note?`<div class="warnnote">${esc(m.note)}</div>`:'';
+ $('mSum').innerHTML=(m.summary||[]).map(s=>`<li>${esc(s)}</li>`).join('')||'<li>ยังไม่มีสาระสำคัญ</li>';
+ const rs=RULES.filter(r=>r.memo_id===id);$('mRules').innerHTML=rs.map(r=>`<li>${esc(r.title)} <small style="color:var(--soft)">(${esc(r.scope)})</small></li>`).join('')||'<li>—</li>';
+ $('msheet').classList.add('on');$('mClose').focus()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-memo]');if(b){e.preventDefault();openMemo(b.dataset.memo)}});
+$('mClose').addEventListener('click',()=>$('msheet').classList.remove('on'));
+$('msheet').addEventListener('click',e=>{if(e.target.id==='msheet')$('msheet').classList.remove('on')});
+function drawRules(){
+ const ms=Object.values(MEMOS).sort((a,b)=>(b.doc_date||'').localeCompare(a.doc_date||''));
+ $('memos').innerHTML=ms.map(m=>`<button class="memo-card" type="button" data-memo="${esc(m.id)}"><b>${esc(m.doc_no)}${m.doc_date?' · '+esc(thd(m.doc_date)):''}</b><span>${esc(m.title)}</span><small>${RULES.filter(r=>r.memo_id===m.id).length} กฎ · แตะเพื่อดูสาระสำคัญ</small></button>`).join('')||'<p class="empty">ยังไม่มีข้อมูลบันทึก</p>';
+ $('rules').innerHTML=RULES.map(r=>`<div class="rule"><div class="h"><span>${esc(r.scope)}</span><span class="tag ${r.level==='stop'?'g-stop':'g-fix'}">${r.level==='stop'?'แดง':'เหลือง'}</span></div><p>${esc(r.title)}</p>${memoLink(r.memo_id)||'<small style="color:var(--soft)">ยังไม่ระบุบันทึกอ้างอิง</small>'}</div>`).join('')||'<p class="empty">ยังไม่มีกฎในระบบ</p>'}
 
 /* ---------- edit sheet ---------- */
 $('country').innerHTML='<option value="">— เลือก —</option>'+COUNTRIES.map(c=>`<option value="${c[0]}">${esc(c[1])}</option>`).join('');
@@ -360,7 +398,7 @@ $('trk').addEventListener('input',()=>{const s=svcFromTrk($('trk').value);if(s&&
 $('service').addEventListener('change',()=>{$('service').dataset.auto=''});
 $('shCancel').addEventListener('click',closeSheet);
 $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('zoom').classList.contains('on'))$('zoom').classList.remove('on');else closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('msheet').classList.contains('on'))$('msheet').classList.remove('on');else if($('zoom').classList.contains('on'))$('zoom').classList.remove('on');else closeSheet()});
 $('shOk').addEventListener('click',()=>{
  const d={trk:$('trk').value.trim().toUpperCase(),c:$('country').value,s:$('service').value,items:$('items').value.trim().toUpperCase(),v:parseFloat($('value').value),
   cur:$('currency').value,o:$('origin').value.trim().toUpperCase(),cat:$('category').value,co:$('company').checked,w:parseFloat($('weight').value)};
@@ -481,7 +519,9 @@ function useSaved(msg){try{RULES=JSON.parse(localStorage.getItem('slc_rules')||'
  $('ver').innerHTML='<span class="dot" style="background:#c98a00"></span>'+(RULES.length?'ใช้กฎที่บันทึกไว้':'ไม่มีกฎ');toast(msg)}
 async function loadRules(){
  if(!sb){useSaved('เชื่อมต่อระบบไม่ได้ ใช้กฎที่บันทึกไว้ในเครื่อง');drawRules();return}
- const {data,error}=await sb.from('rules').select('*').eq('active',true).order('sort').order('id');
+ const [{data,error},mres]=await Promise.all([sb.from('rules').select('*').eq('active',true).order('sort').order('id'),sb.from('memos').select('*')]);
+ if(mres&&mres.data){MEMOS=Object.fromEntries(mres.data.map(m=>[m.id,m]));try{localStorage.setItem('slc_memos',JSON.stringify(mres.data))}catch(e){}}
+ else{try{MEMOS=Object.fromEntries(JSON.parse(localStorage.getItem('slc_memos')||'[]').map(m=>[m.id,m]))}catch(e){}}
  if(error||!data)useSaved('โหลดกฎล่าสุดไม่ได้ ใช้กฎที่บันทึกไว้ในเครื่อง');
  else{RULES=data;try{localStorage.setItem('slc_rules',JSON.stringify(data))}catch(e){}
   const last=data.reduce((m,r)=>r.updated_at>m?r.updated_at:m,'');
