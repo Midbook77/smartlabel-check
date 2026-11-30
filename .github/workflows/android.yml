@@ -61,7 +61,8 @@ jobs:
           keytool -list -keystore "$RUNNER_TEMP/slc.keystore" -storepass android | grep -E "PrivateKeyEntry|SHA-256|SHA256"
           G=android/app/build.gradle
           # Each build gets a higher versionCode, so Android treats it as an update
-          sed -i -E "s/versionCode [0-9]+/versionCode ${GITHUB_RUN_NUMBER}/; s/versionName \"[^\"]*\"/versionName \"1.0.${GITHUB_RUN_NUMBER}\"/" $G
+          V=$(grep -oP "APP_VER='\\K[^']+" index.html); echo "App version $V"
+          sed -i -E "s/versionCode [0-9]+/versionCode ${GITHUB_RUN_NUMBER}/; s/versionName \"[^\"]*\"/versionName \"$V\"/" $G
           # Sign with the key from the secret explicitly, not whatever ~/.android holds
           cat >> $G <<GRADLE
 
