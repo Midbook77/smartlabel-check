@@ -49,6 +49,17 @@ jobs:
           done
           rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 
+      - name: Use the fixed signing key (so a new APK installs over the old one)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            mkdir -p ~/.android && echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+            echo "Using fixed signing key"
+          else
+            echo "::warning::Secret ANDROID_DEBUG_KEYSTORE not set: this APK has a new signature and must replace the app by uninstalling first"
+          fi
+
       - name: Build APK
         working-directory: android
         run: |
