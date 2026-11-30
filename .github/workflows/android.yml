@@ -87,7 +87,9 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk ../SmartLabelCheck.apk
 
       - name: Show which key signed the APK
-        run: keytool -printcert -jarfile SmartLabelCheck.apk | grep -E "Owner|SHA256"
+        run: |
+          AS=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)apksigner
+          $AS verify --print-certs SmartLabelCheck.apk | grep -iE "DN|SHA-256"
 
       - name: Publish APK to the android-latest release
         env:
