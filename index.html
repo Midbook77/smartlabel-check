@@ -204,6 +204,7 @@ body.out .tabs,body.out .demo{display:none}
 <label class="f">มูลค่า<input id="value" type="number" min="0" step="0.01" inputmode="decimal"></label>
 <label class="f">สกุลเงิน<select id="currency"><option>USD</option><option>EUR</option><option>THB</option></select></label>
 <label class="f">Origin<input id="origin" maxlength="2" placeholder="TH"></label>
+<label class="f">น้ำหนัก (กก.)<input id="weight" type="number" min="0" step="0.001" inputmode="decimal" placeholder="เช่น 0.5"></label>
 <label class="f">ประเภท<select id="category"><option value="gift">Gift</option><option value="merch">Merchandise</option><option value="doc">Documents</option><option value="sample">Sample</option><option value="other">Other</option></select></label>
 <label class="chk w"><input type="checkbox" id="company">ผู้รับเป็นบริษัทหรือร้านค้า</label>
 </div>
@@ -232,35 +233,55 @@ const COUNTRIES=[['US','สหรัฐอเมริกา',['UNITED STATES','
 ['LV','ลัตเวีย',['LATVIA']],['EE','เอสโตเนีย',['ESTONIA']],['LU','ลักเซมเบิร์ก',['LUXEMBOURG']],['MT','มอลตา',['MALTA']],['CY','ไซปรัส',['CYPRUS']],
 ['SG','สิงคโปร์',['SINGAPORE']],['CN','จีน',['CHINA']],['KR','เกาหลีใต้',['KOREA']],['CA','แคนาดา',['CANADA']]];
 const NAME=Object.fromEntries(COUNTRIES.map(c=>[c[0],c[1]]));
-const SERVICES=[['EMS','EMS World'],['EPACKET','ePacket'],['EPACKET_DDP','ePacket DDP'],['AIR','พัสดุทางอากาศ'],['CP','Courier Post'],['CPP','Courier Post Plus']];
+const SERVICES=[['EMS','EMS World'],['EPACKET','ePacket'],['EPACKET_ALLIN','ePacket all-in'],['EPACKET_DDP','ePacket DDP'],['AIR','พัสดุทางอากาศ'],['CP','Courier Post'],['CPP','Courier Post Plus'],['REG','ไปรษณีย์ภัณฑ์ลงทะเบียน'],['ORD','ไปรษณีย์ภัณฑ์ธรรมดา']];
+/* Service from the first letters of the tracking number (same for every destination). */
+const PREFIX={EE:'EMS',CP:'AIR',LX:'EPACKET',LA:'EPACKET_ALLIN',LI:'EPACKET_ALLIN',LE:'EPACKET_DDP'};
+function svcFromTrk(t){t=String(t||'').toUpperCase().replace(/\s/g,'');if(!/^[A-Z]{2}\d/.test(t))return '';return PREFIX[t.slice(0,2)]||(t[0]==='R'?'REG':t[0]==='U'?'ORD':'')}
 const SVC=Object.fromEntries(SERVICES);
 const KW={cpsc:['TOY','DOLL','FIGURE','BABY','DIAPER','KIDS','CHILD','INFANT','PLUSH'],fda:['FOOD','SNACK','MEDICINE','SUPPLEMENT','VITAMIN','TEA','SAUCE','CANDY','DRIED','HERB'],
  eudr:['RUBBER','PALM','WOOD','WOODEN','COFFEE','COCOA','CHOCOLATE','BEEF','LEATHER','FURNITURE'],dg:['LITHIUM','BATTERY','POWER BANK','POWERBANK','PERFUME','LIGHTER','AEROSOL'],ban:['CANNABIS','MARIJUANA','KRATOM']};
-const has=(t,l)=>l.filter(k=>t.includes(k));
-const W=(t,r,fix)=>({lv:'warn',t,r,fix}),S=(t,r)=>({lv:'stop',t,r}),O=t=>({lv:'ok',t});
+/* whole-word match, plural S/ES allowed: TEA matches "GREEN TEA" but not "STEAK" */
+const kwRe=k=>new RegExp('(^|[^A-Z])'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(S|ES)?(?=[^A-Z]|$)');
+const has=(t,l)=>l.filter(k=>kwRe(k).test(t));
+const FILLER=/\b(ITEMS?|AND|OF|SET|SETS|PCS|PC|PIECES?|ASSORTED|VARIOUS|MISC)\b|[^A-Z ]/g;
+const onlyVague=(items,l)=>{const s=' '+items+' ';if(!has(s,l).length)return false;let r=s;l.forEach(k=>r=r.replace(new RegExp(kwRe(k).source,'g'),' '));return !r.replace(FILLER,' ').trim()};
+const squash=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const W=(t,r,fix)=>({lv:'warn',t,r,fix}),S=(t,r)=>({lv:'stop',t,r}),O=(t,r)=>({lv:'ok',t,r});
 const CATN={gift:'Gift',merch:'Merchandise',doc:'Documents',sample:'Sample',other:'Other'};
 const expand=l=>(l||[]).flatMap(x=>x==='EU'?EU:[x]);
 /* Rules come from the database (table public.rules). Each row is read the same way:
    where it applies (countries, services, keywords), then optional field checks. */
 let RULES=[];
 function runRule(r,d){
- if((r.countries||[]).length&&!expand(r.countries).includes(d.c))return null;
+ const L=x=>x||[];
+ if(L(r.countries).length&&!expand(r.countries).includes(d.c))return null;
  if(expand(r.exclude_countries).includes(d.c))return null;
- if((r.services||[]).length&&!r.services.includes(d.s))return null;
- let kw=[];if((r.keywords||[]).length){kw=has(d.it,r.keywords.map(k=>String(k).toUpperCase()));if(!kw.length)return null}
- const reason=(r.reason||'').replace('{kw}',kw.join(', '));
- const checks=r.require_value_gt0||r.require_currency||r.require_origin||r.max_value!=null||r.require_category||r.forbid_company;
- let t=r.title;
- if(checks){const p=[];
-  if(r.forbid_company&&d.co)p.push('ผู้รับเป็นบริษัท');
-  if(r.max_value!=null&&(!r.max_value_currency||d.cur===r.max_value_currency)&&d.v>+r.max_value)p.push(`มูลค่า ${d.v} ${d.cur} เกิน ${r.max_value}`);
-  if(r.require_category&&d.cat!==r.require_category)p.push('ประเภทไม่ใช่ '+(CATN[r.require_category]||r.require_category));
-  if(r.require_value_gt0&&!(d.v>0))p.push('มูลค่าเป็น 0');
-  if(r.require_currency&&d.cur!==r.require_currency)p.push('สกุลเงินต้องเป็น '+r.require_currency);
-  if(r.require_origin&&d.o!==r.require_origin)p.push('origin ต้องเป็น '+r.require_origin);
-  if(!p.length)return r.ok_text?O(r.ok_text):null;
-  t+=': '+p.join(' · ')}
- return r.level==='stop'?S(t,reason):W(t,reason,r.fix||'tick')}
+ if(L(r.services).length&&!r.services.includes(d.s))return null;
+ if(L(r.categories).length&&!r.categories.includes(d.cat))return null;
+ let kw=[];
+ if(L(r.keywords).length){const ks=r.keywords.map(k=>String(k).toUpperCase());
+  if(r.keyword_mode==='only'){if(!onlyVague(d.items||'',ks))return null;kw=has(' '+(d.items||'')+' ',ks)}
+  else{kw=has(d.it||' '+(d.items||'')+' ',ks);if(!kw.length)return null}}
+ if(L(r.label_keywords).length){const raw=' '+String(d.raw||'').toUpperCase().replace(/\s+/g,' ')+' ';
+  const lk=has(raw,r.label_keywords.map(k=>String(k).toUpperCase()));if(!lk.length)return null;kw=kw.concat(lk)}
+ let reason=(r.reason||'').replace('{kw}',kw.join(', '));
+ const out=t=>r.level==='stop'?S(t,reason):W(t,reason,r.fix||'tick');
+ if(r.require_text){
+  if(d.raw&&squash(d.raw).includes(squash(r.require_text)))return r.ok_text?O(r.ok_text,'ระบบอ่านเจอในรูป · พนักงานตรวจว่าเป็นข้อความพิมพ์ ไม่ใช่เขียนมือ'):null;
+  if(!d.raw)reason+=' · กรอกข้อมูลเอง ระบบตรวจจากรูปไม่ได้ ให้ดูที่ใบรับฝาก';else reason+=' · ระบบไม่พบข้อความนี้ในรูป';
+  return out(r.title)}
+ const checks=r.require_value_gt0||r.require_currency||r.require_origin||r.max_value!=null||r.max_weight!=null||r.require_category||r.forbid_company;
+ if(!checks)return out(r.title);
+ const p=[];
+ if(r.forbid_company&&d.co)p.push('ผู้รับเป็นบริษัทหรือร้านค้า');
+ if(r.require_currency&&d.cur!==r.require_currency)p.push('สกุลเงินต้องเป็น '+r.require_currency);
+ if(r.max_value!=null&&(!r.max_value_currency||d.cur===r.max_value_currency)&&d.v>+r.max_value)p.push(`มูลค่า ${d.v} ${d.cur} เกิน ${r.max_value}${r.max_value_currency?' '+r.max_value_currency:''}`);
+ if(r.max_weight!=null&&d.w>+r.max_weight)p.push(`น้ำหนัก ${d.w} กก. เกิน ${r.max_weight} กก.`);
+ if(r.require_category&&d.cat!==r.require_category)p.push('ประเภทไม่ใช่ '+(CATN[r.require_category]||r.require_category));
+ if(r.require_value_gt0&&!(d.v>0))p.push('มูลค่าเป็น 0');
+ if(r.require_origin&&d.o!==r.require_origin)p.push('origin ต้องเป็น '+r.require_origin);
+ if(!p.length){if(r.max_weight!=null&&!(d.w>0))return W('กรอกน้ำหนักเพื่อตรวจเพดาน '+r.max_weight+' กก.',reason,'data');return r.ok_text?O(r.ok_text):null}
+ return out(r.title+': '+p.join(' · '))}
 
 /* ---------- state ---------- */
 let cur=null;const done=new Set();let hist=[];
@@ -272,7 +293,7 @@ function go(s){if(s==='scan'&&typeof drawPend==='function')drawPend();document.q
  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.s===(s==='result'?'scan':s)));window.scrollTo(0,0)}
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{if(t.dataset.s==='scan'&&cur)go('result');else go(t.dataset.s);if(t.dataset.s==='hist')drawHist()}));
 
-function evalp(d){const r=RULES.map(x=>{const y=runRule(x,d);return y&&{...y,id:x.id}}).filter(Boolean);const rank={stop:0,warn:1,ok:2};return r.sort((a,b)=>rank[a.lv]-rank[b.lv])}
+function evalp(d){const r=RULES.map(x=>{const y=runRule(x,d);return y&&{...y,id:x.id,src:x.source||''}}).filter(Boolean);const rank={stop:0,warn:1,ok:2};return r.sort((a,b)=>rank[a.lv]-rank[b.lv])}
 function drawResult(){
  const d=cur,res=evalp(d);
  if(d.src==='photo'){const CN={gift:'Gift',merch:'Merchandise',doc:'Documents',sample:'Commercial Sample',other:'Other'};res.splice(res.findIndex(x=>x.lv==='ok')<0?res.length:res.findIndex(x=>x.lv==='ok'),0,{lv:'warn',fix:'tick',id:'CN22',t:`ตรวจช่องที่ติ๊กบน CN22 ว่าเป็น ${CN[d.cat]}`,r:'ระบบอ่านช่องติ๊กจากภาพไม่ได้ ช่องนี้ใช้ตัดสินเงื่อนไขบางบริการ'})}
@@ -281,15 +302,15 @@ function drawResult(){
  const H={ok:['ส่งต่อได้','ครบตามเงื่อนไขปลายทาง กดยืนยันรับฝากได้เลย'],warn:[`เหลือ ${open.length} รายการ`,'ทำรายการด้านล่างให้ครบ แล้วยืนยันรับฝาก'],stop:['หยุดก่อน','ต้องเปลี่ยนบริการ หรือปฏิเสธการรับฝาก']}[lv];
  $('banner').className='banner b-'+lv;
  $('banner').innerHTML=`<div class="k">ผลการตรวจ</div><h2>${H[0]}</h2><p>${H[1]}</p>`;
- $('parcel').innerHTML=`<b>เลขพัสดุ</b><span>${esc(d.trk||'—')}</span><b>ปลายทาง</b><span><span class="cc">${esc(d.c)}</span>${esc(NAME[d.c]||'—')}</span><b>บริการ</b><span>${esc(SVC[d.s]||'—')}</span><b>สิ่งของ</b><span>${esc(d.items||'—')}${d.hs?' · HS '+esc(d.hs):''}</span><b>มูลค่า</b><span>${isNaN(d.v)?'—':esc(d.v)+' '+esc(d.cur)} · origin ${esc(d.o||'—')}</span>`;
+ $('parcel').innerHTML=`<b>เลขพัสดุ</b><span>${esc(d.trk||'—')}</span><b>ปลายทาง</b><span><span class="cc">${esc(d.c)}</span>${esc(NAME[d.c]||'—')}</span><b>บริการ</b><span>${esc(SVC[d.s]||'—')}${d.s&&svcFromTrk(d.trk)===d.s?' <small style="color:var(--soft)">(จากเลขพัสดุ)</small>':''}</span><b>สิ่งของ</b><span>${esc(d.items||'—')}${d.hs?' · HS '+esc(d.hs):''}</span><b>มูลค่า</b><span>${isNaN(d.v)?'—':esc(d.v)+' '+esc(d.cur)} · origin ${esc(d.o||'—')}</span><b>น้ำหนัก</b><span>${d.w>0?esc(d.w)+' กก.':'—'}</span>`;
  const bad=res.filter(x=>x.lv!=='ok'),good=res.filter(x=>x.lv==='ok');
  $('todoHead').textContent=bad.length?'สิ่งที่ต้องทำก่อนรับฝาก':'ไม่มีรายการที่ต้องแก้';
  $('todo').innerHTML=bad.map(x=>{
-  if(x.lv==='stop')return `<li class="l-stop"><span class="ico i-stop">!</span><div><div class="t">${esc(x.t)}</div><small>${esc(x.r)} · กฎ ${x.id}</small><div class="acts"><button class="btn blue" data-a="edit">เปลี่ยนบริการ / แก้ข้อมูล</button><button class="btn" data-a="reject">ปฏิเสธรับฝาก</button></div></div></li>`;
-  if(x.fix==='data')return `<li class="l-warn"><span class="ico" style="background:#c98a00">!</span><div><div class="t">${esc(x.t)}</div><small>${esc(x.r)} · กฎ ${x.id}</small><div class="acts"><button class="btn blue" data-a="edit">แก้ข้อมูล</button></div></div></li>`;
+  if(x.lv==='stop')return `<li class="l-stop"><span class="ico i-stop">!</span><div><div class="t">${esc(x.t)}</div><small>${esc(x.r)} · กฎ ${x.id}${x.src?' · '+esc(x.src):''}</small><div class="acts"><button class="btn blue" data-a="edit">เปลี่ยนบริการ / แก้ข้อมูล</button><button class="btn" data-a="reject">ปฏิเสธรับฝาก</button></div></div></li>`;
+  if(x.fix==='data')return `<li class="l-warn"><span class="ico" style="background:#c98a00">!</span><div><div class="t">${esc(x.t)}</div><small>${esc(x.r)} · กฎ ${x.id}${x.src?' · '+esc(x.src):''}</small><div class="acts"><button class="btn blue" data-a="edit">แก้ข้อมูล</button></div></div></li>`;
   const on=done.has(x.id);
-  return `<li class="${on?'done':'l-warn'}"><input type="checkbox" data-id="${x.id}" ${on?'checked':''} aria-label="ทำแล้ว: ${esc(x.t)}"><div><div class="t">${esc(x.t)}</div><small>${esc(x.r)} · กฎ ${x.id}${on?' · ทำแล้ว':''}</small></div></li>`}).join('')+
-  good.map(x=>`<li class="done"><span class="ico i-ok">✓</span><div><div class="t">${esc(x.t)}</div><small>กฎ ${x.id}</small></div></li>`).join('')||
+  return `<li class="${on?'done':'l-warn'}"><input type="checkbox" data-id="${x.id}" ${on?'checked':''} aria-label="ทำแล้ว: ${esc(x.t)}"><div><div class="t">${esc(x.t)}</div><small>${esc(x.r)} · กฎ ${x.id}${x.src?' · '+esc(x.src):''}${on?' · ทำแล้ว':''}</small></div></li>`}).join('')+
+  good.map(x=>`<li class="done"><span class="ico i-ok">✓</span><div><div class="t">${esc(x.t)}</div><small>${x.r?esc(x.r)+' · ':''}กฎ ${x.id}</small></div></li>`).join('')||
   `<li class="done"><span class="ico i-ok">✓</span><div><div class="t">ไม่พบเงื่อนไขพิเศษสำหรับปลายทางและบริการนี้</div><small>ตรวจตามขั้นตอนปกติ</small></div></li>`;
  $('done').disabled=lv!=='ok';$('done').textContent=lv==='ok'?'ยืนยันรับฝาก':lv==='stop'?'รับฝากไม่ได้':'ทำให้ครบก่อน';
  if(!cur.firstLv){cur.firstLv=lv;cur.firstIds=res.filter(x=>x.lv!=='ok').map(x=>x.id)}
@@ -332,16 +353,19 @@ $('service').innerHTML='<option value="">— เลือก —</option>'+SERVI
 const F=['trk','country','service','items','value','currency','origin','category'];
 function openSheet(note){const d=cur||{};$('shNote').textContent=note||'ตรวจสิ่งที่ระบบอ่านได้ แก้ถ้าไม่ถูกต้อง';
  $('trk').value=d.trk||'';$('country').value=d.c||'';$('service').value=d.s||'';$('items').value=d.items||'';$('value').value=isNaN(d.v)?'':d.v;
- $('currency').value=d.cur||'USD';$('origin').value=d.o||'';$('category').value=d.cat||'gift';$('company').checked=!!d.co;$('sheet').classList.add('on');$('country').focus()}
+ $('currency').value=d.cur||'USD';$('origin').value=d.o||'';$('weight').value=d.w>0?d.w:'';$('category').value=d.cat||'gift';$('company').checked=!!d.co;$('sheet').classList.add('on');$('country').focus()}
 const closeSheet=()=>$('sheet').classList.remove('on');
+$('trk').addEventListener('input',()=>{const s=svcFromTrk($('trk').value);if(s&&(!$('service').value||$('service').dataset.auto==='1')){$('service').value=s;$('service').dataset.auto='1';
+ $('shNote').textContent=`เลือกบริการให้จากเลขพัสดุ: ${$('trk').value.trim().slice(0,2).toUpperCase()} = ${SVC[s]}`}});
+$('service').addEventListener('change',()=>{$('service').dataset.auto=''});
 $('shCancel').addEventListener('click',closeSheet);
 $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('zoom').classList.contains('on'))$('zoom').classList.remove('on');else closeSheet()});
 $('shOk').addEventListener('click',()=>{
  const d={trk:$('trk').value.trim().toUpperCase(),c:$('country').value,s:$('service').value,items:$('items').value.trim().toUpperCase(),v:parseFloat($('value').value),
-  cur:$('currency').value,o:$('origin').value.trim().toUpperCase(),cat:$('category').value,co:$('company').checked};
+  cur:$('currency').value,o:$('origin').value.trim().toUpperCase(),cat:$('category').value,co:$('company').checked,w:parseFloat($('weight').value)};
  if(!d.c||!d.s){$('shNote').textContent='กรุณาเลือกประเทศปลายทางและบริการ';return}
- d.it=' '+d.items+' ';const first=cur&&cur.firstLv,ids=cur&&cur.firstIds;d.via=(cur&&cur.via)||(shot?'photo':'manual');if(cur){d.src=cur.src;d.hs=cur.hs}else if(shot)d.src='photo';cur=d;if(first){cur.firstLv=first;cur.firstIds=ids}closeSheet();drawResult();go('result')});
+ d.it=' '+d.items+' ';const first=cur&&cur.firstLv,ids=cur&&cur.firstIds;d.via=(cur&&cur.via)||(shot?'photo':'manual');if(cur){d.src=cur.src;d.hs=cur.hs;d.raw=cur.raw||''}else if(shot)d.src='photo';cur=d;if(first){cur.firstLv=first;cur.firstIds=ids}closeSheet();drawResult();go('result')});
 $('manual').addEventListener('click',()=>{cur=null;done.clear();setShot(null);drawPend();openSheet('กรอกข้อมูลจากจ่าหน้า')});
 
 /* ---------- tracking number (UPU S10 check digit) ---------- */
@@ -360,7 +384,7 @@ function parse(text){
  for(const m of T.matchAll(/\(([A-Z]{2})\)/g))if(m[1]!=='TH'&&codes.has(m[1]))c=m[1];
  if(!c){let pos=-1;for(const [code,,names] of COUNTRIES)for(const n of names){const i=T.lastIndexOf(n);if(i>pos){pos=i;c=code}}}
  let s='';if(/COURIER\s*POST\s*PLUS/.test(T))s='CPP';else if(/COURIER\s*POST/.test(T))s='CP';else if(/E-?\s?PACKET\s*DDP/.test(T))s='EPACKET_DDP';
- else if(/E-?\s?PACKET/.test(T))s='EPACKET';else if(/\bEMS\b/.test(T))s='EMS';
+ else if(/E-?\s?PACKET\s*ALL-?\s?IN/.test(T))s='EPACKET_ALLIN';else if(/E-?\s?PACKET/.test(T))s='EPACKET';else if(/\bEMS\b/.test(T))s='EMS';
  let v=NaN,cu='USD';
  const m1=T.match(/TOTAL VALUE[^0-9]{0,6}([0-9]+(?:[.,][0-9]+)?)\s*(USD|EUR|THB)?/)||T.match(/([0-9]+(?:[.,][0-9]+)?)\s*(USD|EUR|THB)\b/);
  const m2=T.match(/(USD|EUR|THB|\$|€)\s*([0-9]+(?:[.,][0-9]+)?)/);
@@ -374,14 +398,18 @@ function parse(text){
  const toPart=T.slice(Math.max(T.lastIndexOf(' TO'),0));
  const co=/\b(CO\.?,? ?LTD|COMPANY|CORP|INC\.?|LLC|GMBH|SARL|LIMITED|SHOP|STORE)\b/.test(toPart);
  const cat=/☑ ?MERCHANDISE|MERCHANDISE/.test(T)&&!/☑ ?GIFT/.test(T)?'merch':/\bGIFT\b/.test(T)?'gift':/DOCUMENT/.test(T)?'doc':'other';
- return{trk:findTrk(T),c,s,items,it:' '+items+' ',v,cur:cu,o,co,cat,hs:hm?hm[1]:''};
+ let w=NaN;const wm=T.match(/GROSS WEIGHT[^0-9]{0,8}([0-9]+(?:[.,][0-9]+)?)/)||T.match(/WEIGHT[^0-9]{0,10}([0-9]+(?:[.,][0-9]+)?)\s*KG/);
+ const wl=T.match(/[A-Z][A-Z \-]{2,40}?\s+(?:TH|CN|US|JP)\s+(\d{1,3})\s+([0-9]+[.,][0-9]+)\s/);
+ if(wm)w=parseFloat(wm[1].replace(',','.'));else if(wl)w=+(parseInt(wl[1],10)*parseFloat(wl[2].replace(',','.'))).toFixed(3);
+ const trk=findTrk(T),ps=svcFromTrk(trk);if(ps)s=ps;
+ return{trk,c,s,items,it:' '+items+' ',v,cur:cu,o,co,cat,hs:hm?hm[1]:'',w:w>0&&w<100?w:NaN,raw:T};
 }
 /* ---------- samples (made-up parcels) ---------- */
 const SAMPLES=[
- {n:'แบบ Dpost Inter',d:'CN22 · สหรัฐฯ',dp:1,rows:[['FROM :','SOMSRI J., MUEANG NONTHABURI 11000 THAILAND (TH)'],['TO :','JOHN SMITH, 12 MAPLE AVE, PORTLAND OR 97201, UNITED STATES OF AMERICA (US)'],['','LA 1234 5678 5TH · SCAN ON DELIVERY'],['CN22','☐ Documents ☐ Commercial Sample ☑ Merchandise ☐ Gift'],['','PHONE CASE TH 1 0.200 12.00 USD 3926909090'],['','Total Value : 12 USD']]},
- {n:'สหรัฐฯ · EMS',d:'ครบ',rows:[['NO.','EE 123 456 785 TH'],['TO','EMILY CARTER, AUSTIN TX USA'],['SERVICE','EMS WORLD'],['DESCRIPTION','COTTON T-SHIRT'],['VALUE','USD 25.00'],['ORIGIN','TH'],['CATEGORY','GIFT']]},
+ {n:'แบบ Dpost Inter',d:'CN22 · สหรัฐฯ',dp:1,rows:[['FROM :','SOMSRI J., MUEANG NONTHABURI 11000 THAILAND (TH)'],['TO :','JOHN SMITH, 12 MAPLE AVE, PORTLAND OR 97201, UNITED STATES OF AMERICA (US)'],['','DUTIES&TAXES PAID · LX 1234 5678 5TH · SCAN ON DELIVERY'],['CN22','☐ Documents ☐ Commercial Sample ☑ Merchandise ☐ Gift'],['','PHONE CASE TH 1 0.200 12.00 USD 3926909090'],['','Total Value : 12 USD']]},
+ {n:'สหรัฐฯ · EMS',d:'ครบ',rows:[['NO.','EE 123 456 785 TH'],['','DUTIES&TAXES PAID'],['TO','EMILY CARTER, AUSTIN TX USA'],['SERVICE','EMS WORLD'],['DESCRIPTION','COTTON T-SHIRT'],['VALUE','USD 25.00'],['ORIGIN','TH'],['CATEGORY','GIFT']]},
  {n:'อังกฤษ · EMS',d:'ขาดตรา',rows:[['NO.','EE 223 456 788 TH'],['TO','JAMES WRIGHT, LEEDS UNITED KINGDOM'],['SERVICE','EMS WORLD'],['DESCRIPTION','SILK SCARF'],['VALUE','USD 40.00'],['ORIGIN','TH'],['CATEGORY','GIFT']]},
- {n:'สหรัฐฯ · ePacket',d:'ของเล่น ราคา 0',rows:[['NO.','LX 323 456 785 TH'],['TO','NOAH LEE, SEATTLE WA USA'],['SERVICE','EPACKET'],['DESCRIPTION','PLUSH TOY DOLL'],['VALUE','USD 0'],['ORIGIN','TH'],['CATEGORY','GIFT']]},
+ {n:'สหรัฐฯ · ePacket',d:'ของเล่น ราคา 0',rows:[['NO.','LX 323 456 785 TH'],['TO','NOAH LEE, SEATTLE WA USA'],['SERVICE','EPACKET'],['DESCRIPTION','PLUSH TOY DOLL'],['VALUE','USD 0'],['WEIGHT','0.4 KG'],['ORIGIN','TH'],['CATEGORY','GIFT']]},
  {n:'ฝรั่งเศส · ePacket',d:'ผู้รับเป็นบริษัท',rows:[['NO.','LX 423 456 783 TH'],['TO','LUMIERE SHOP SARL, PARIS FRANCE'],['SERVICE','EPACKET'],['DESCRIPTION','WOODEN BOWL'],['VALUE','EUR 60.00'],['ORIGIN','TH'],['CATEGORY','MERCHANDISE']]}];
 $('samples').innerHTML=SAMPLES.map((s,i)=>`<button class="chip" data-i="${i}">${esc(s.n)}<small>${esc(s.d)}</small></button>`).join('');
 const vfInner=()=>$('vf').querySelector('#vfIn, img, .mini');

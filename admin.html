@@ -128,8 +128,12 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:60
 <label class="f w">เหตุผล (ใส่ {kw} แทนคำที่ตรวจพบ)<input id="f_reason"></label>
 <label class="f">ประเทศปลายทาง (คั่นด้วย , ว่าง = ทุกประเทศ, EU = 27 ประเทศ)<input id="f_countries" placeholder="US, EU"></label>
 <label class="f">ยกเว้นประเทศ<input id="f_exclude_countries"></label>
-<label class="f">บริการ (ว่าง = ทุกบริการ)<input id="f_services" placeholder="EMS, EPACKET, EPACKET_DDP, AIR, CP, CPP"></label>
+<label class="f">บริการ (ว่าง = ทุกบริการ)<input id="f_services" placeholder="EMS, EPACKET, EPACKET_ALLIN, EPACKET_DDP, AIR, CP, CPP, REG, ORD"></label>
 <label class="f">คำในชื่อสิ่งของ (ว่าง = ไม่ใช้เงื่อนไขนี้)<input id="f_keywords" placeholder="TOY, DOLL"></label>
+<label class="f">วิธีจับคำในชื่อสิ่งของ<select id="f_keyword_mode"><option value="contains">มีคำนี้อยู่ในชื่อ</option><option value="only">ชื่อมีแต่คำกว้างๆ เหล่านี้ (เช่น GIFT)</option></select></label>
+<label class="f">ประเภทสิ่งของที่ใช้กฎนี้ (ว่าง = ทุกประเภท)<input id="f_categories" placeholder="gift, merch, sample, other, doc"></label>
+<label class="f">คำบนจ่าหน้า (อ่านจากรูป เช่นที่อยู่)<input id="f_label_keywords" placeholder="PO BOX, IOSS"></label>
+<label class="f">ข้อความที่ต้องมีบนจ่าหน้า<input id="f_require_text" placeholder="DUTIES&TAXES PAID"></label>
 <div class="w hint">เงื่อนไขตรวจข้อมูล (ไม่บังคับ): ถ้าใส่ ระบบจะเตือนเฉพาะเมื่อข้อมูลไม่ผ่าน และแสดงข้อความ "ผ่าน" เมื่อครบ</div>
 <label class="chk"><input type="checkbox" id="f_require_value_gt0">มูลค่าต้องมากกว่า 0</label>
 <label class="chk"><input type="checkbox" id="f_forbid_company">ผู้รับต้องไม่ใช่บริษัท</label>
@@ -137,6 +141,7 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:60
 <label class="f">Origin ที่ต้องเป็น<input id="f_require_origin" placeholder="TH"></label>
 <label class="f">มูลค่าไม่เกิน<input id="f_max_value" type="number" step="0.01"></label>
 <label class="f">สกุลเงินของเพดานมูลค่า<input id="f_max_value_currency" placeholder="EUR"></label>
+<label class="f">น้ำหนักไม่เกิน (กก.)<input id="f_max_weight" type="number" step="0.001"></label>
 <label class="f">ประเภทที่ต้องเป็น<select id="f_require_category"><option value="">ไม่กำหนด</option><option value="gift">Gift</option><option value="merch">Merchandise</option><option value="doc">Documents</option><option value="sample">Sample</option><option value="other">Other</option></select></label>
 <label class="f">ข้อความเมื่อผ่าน<input id="f_ok_text"></label>
 <label class="f w">อ้างอิงบันทึกสั่งการ<input id="f_source" placeholder="เลขที่ / วันที่บันทึก"></label>
@@ -158,7 +163,7 @@ const toast=t=>{const x=$('toast');x.textContent=t;x.style.display='block';clear
 const CFG=window.SLC_CONFIG||{};
 const sb=window.supabase?window.supabase.createClient(CFG.url,CFG.key):null;
 const OUT={ok:'ผ่านทันที',fix:'แก้แล้วผ่าน',stop:'ปฏิเสธ'};
-const SVC={EMS:'EMS World',EPACKET:'ePacket',EPACKET_DDP:'ePacket DDP',AIR:'พัสดุทางอากาศ',CP:'Courier Post',CPP:'Courier Post Plus'};
+const SVC={EMS:'EMS World',EPACKET:'ePacket',EPACKET_ALLIN:'ePacket all-in',EPACKET_DDP:'ePacket DDP',AIR:'พัสดุทางอากาศ',CP:'Courier Post',CPP:'Courier Post Plus',REG:'ลงทะเบียน',ORD:'ธรรมดา'};
 const dt=s=>new Date(s).toLocaleString('th-TH',{day:'numeric',month:'short',year:'2-digit',hour:'2-digit',minute:'2-digit'});
 let me=null,rules=[],scans=[],users=[];
 
@@ -212,8 +217,8 @@ $('showOff').addEventListener('change',drawRules);
 $('ruleTable').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(tr)openRule(rules.find(r=>r.id===tr.dataset.id))});
 $('ruleTable').addEventListener('keydown',e=>{if(e.key==='Enter'){const tr=e.target.closest('tr[data-id]');if(tr)openRule(rules.find(r=>r.id===tr.dataset.id))}});
 $('newRule').addEventListener('click',()=>openRule(null));
-const TXT=['id','sort','level','fix','scope','title','reason','require_currency','require_origin','max_value','max_value_currency','require_category','ok_text','source'];
-const ARR=['countries','exclude_countries','services','keywords'],BOOL=['require_value_gt0','forbid_company','active'];
+const TXT=['id','sort','level','fix','scope','title','reason','require_currency','require_origin','max_value','max_value_currency','max_weight','require_category','ok_text','source','keyword_mode','require_text'];
+const ARR=['countries','exclude_countries','services','keywords','label_keywords','categories'],BOOL=['require_value_gt0','forbid_company','active'];
 let editing=null;
 function openRule(r){editing=r;const d=r||{level:'warn',fix:'tick',active:true,sort:(Math.max(0,...rules.map(x=>x.sort))+10)};
  $('shT').textContent=r?'แก้กฎ '+r.id:'เพิ่มกฎใหม่';$('f_id').disabled=!!r;$('shDel').hidden=!r;$('shErr').textContent='';
@@ -223,8 +228,8 @@ const close=()=>$('sheet').classList.remove('on');
 $('shCancel').addEventListener('click',close);document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 $('shSave').addEventListener('click',async()=>{
  const row={};TXT.forEach(k=>{const v=$('f_'+k).value.trim();row[k]=v===''?null:v});
- ARR.forEach(k=>row[k]=$('f_'+k).value.split(',').map(s=>s.trim().toUpperCase()).filter(Boolean));BOOL.forEach(k=>row[k]=$('f_'+k).checked);
- row.id=(row.id||'').toUpperCase();row.sort=row.sort==null?100:parseInt(row.sort,10);row.max_value=row.max_value==null?null:parseFloat(row.max_value);
+ ARR.forEach(k=>row[k]=$('f_'+k).value.split(',').map(s=>k==='categories'?s.trim().toLowerCase():s.trim().toUpperCase()).filter(Boolean));BOOL.forEach(k=>row[k]=$('f_'+k).checked);
+ row.id=(row.id||'').toUpperCase();row.sort=row.sort==null?100:parseInt(row.sort,10);row.max_value=row.max_value==null?null:parseFloat(row.max_value);row.max_weight=row.max_weight==null?null:parseFloat(row.max_weight);row.keyword_mode=row.keyword_mode||'contains';if(row.require_text)row.require_text=row.require_text.toUpperCase();
  ['require_currency','require_origin','max_value_currency'].forEach(k=>{if(row[k])row[k]=row[k].toUpperCase()});
  ['scope','reason','ok_text','source'].forEach(k=>{if(row[k]==null)row[k]=''});
  if(!row.id||!row.title){$('shErr').textContent='ต้องมีรหัสกฎและสิ่งที่พนักงานต้องทำ';return}
