@@ -211,3 +211,26 @@ on conflict (id) do update set sort=excluded.sort,level=excluded.level,fix=exclu
 
 -- After you have made your own login (Authentication > Users > Add user), make yourself the admin:
 --   update public.profiles set role = 'admin', office = 'ศูนย์ไปรษณีย์หลักสี่' where email = 'YOUR-EMAIL';
+
+-- ---------- instruction memos shown to staff ("ตามบันทึกที่ ...") ----------
+create table if not exists public.memos (
+  id text primary key,
+  doc_no text not null,
+  doc_date date,
+  kind text not null default 'บันทึกข้อความ',
+  title text not null,
+  issuer text not null default '',
+  effective text not null default '',
+  summary text[] not null default '{}',
+  note text not null default '',
+  updated_at timestamptz not null default now()
+);
+alter table public.rules add column if not exists memo_id text references public.memos(id) on update cascade on delete set null;
+alter table public.memos enable row level security;
+drop policy if exists "memos: everyone reads" on public.memos;
+create policy "memos: everyone reads" on public.memos for select to anon, authenticated using (true);
+drop policy if exists "memos: admin writes" on public.memos;
+create policy "memos: admin writes" on public.memos for all to authenticated using (private.is_admin()) with check (private.is_admin());
+grant select on public.memos to anon, authenticated;
+grant insert, update, delete on public.memos to authenticated;
+-- Memo contents are entered on admin.html (tab "บันทึกสั่งการ").
