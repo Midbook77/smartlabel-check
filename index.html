@@ -29,6 +29,7 @@ body{background:#e9edf4;color:var(--ink);font:16px/1.5 "IBM Plex Sans Thai",Taho
 .bar small{display:block;color:var(--soft);font-size:12.5px}
 .pill{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--soft);background:var(--tint);border-radius:999px;padding:4px 10px;white-space:nowrap}
 .dot{width:8px;height:8px;border-radius:50%;background:#2fa65a}
+.upd{display:flex;align-items:center;gap:10px;background:#e7f0ff;color:#123a8f;font-size:13.5px;padding:8px 14px}.upd[hidden]{display:none}.upd b{flex:1}.upd a{background:#1a3a8f;color:#fff;border-radius:999px;padding:6px 14px;font-weight:700;text-decoration:none;white-space:nowrap}.upd button{background:none;border:0;color:#123a8f;font:inherit;padding:6px 4px;text-decoration:underline}
 .demo{background:#fff6dc;color:var(--warnInk);font-size:12.5px;padding:5px 14px;text-align:center}
 .screen{flex:1;padding:14px 14px 96px;display:none}.screen.on{display:block}
 #s-result{padding-bottom:160px}
@@ -176,6 +177,7 @@ body.out .tabs,body.out .demo{display:none}
 <div><h1>SmartLabel <span>Check</span></h1><small id="who">ยังไม่ได้ตั้งชื่อที่ทำการ</small></div>
 <div class="pill" id="ver" title="เวอร์ชันแอป"><span class="dot"></span><span id="verT"></span></div>
 </div>
+<div class="upd" id="upd" hidden role="status"><b id="updT"></b><a id="updGo" href="https://github.com/Midbook77/smartlabel-check/releases/download/android-latest/SmartLabelCheck.apk">ดาวน์โหลด</a><button id="updLater" type="button">ภายหลัง</button></div>
 <div class="demo" id="demoBar">ต้นแบบทดลอง · ใช้ข้อมูลสมมติเท่านั้น ห้ามใช้ข้อมูลลูกค้าจริง</div>
 </header>
 
@@ -292,7 +294,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="lib/tesseract.min.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.2.0';
+const APP_VER='1.3.0';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -705,6 +707,16 @@ async function flushScans(){if(!sb||!pending.length||flushing)return;flushing=tr
 function logScan(row){pending.push(row);savePending();flushScans()}
 const me={get office(){return office}};
 drawOffice();drawStats();loadRules().then(flushScans);
+/* Android app: look for a newer APK on the GitHub release and offer it (the website updates itself, so only the app checks) */
+const verNum=v=>String(v).split('.').map(n=>parseInt(n,10)||0),newer=(a,b)=>{const x=verNum(a),y=verNum(b);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)}return false};
+async function checkApk(){if(!NATIVE)return;const later=JSON.parse(localStorage.getItem('slc_upd_later')||'{}');if(later.until>Date.now())return;
+ try{const r=await fetch('https://api.github.com/repos/Midbook77/smartlabel-check/releases/tags/android-latest',{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});if(!r.ok)return;
+  const j=await r.json(),m=String(j.name||'').match(/v(\d+\.\d+\.\d+)/);if(!m||!newer(m[1],APP_VER))return;
+  const a=(j.assets||[]).find(x=>/\.apk$/i.test(x.name));if(a)$('updGo').href=a.browser_download_url;
+  $('updT').textContent=`มีเวอร์ชันใหม่ v${m[1]}`;$('upd').hidden=false}catch(e){}}
+$('updLater').addEventListener('click',()=>{$('upd').hidden=true;localStorage.setItem('slc_upd_later',JSON.stringify({until:Date.now()+6*3600e3}))});
+$('updGo').addEventListener('click',()=>{toast('กำลังดาวน์โหลด เมื่อเสร็จให้แตะไฟล์ในแถบแจ้งเตือนเพื่อติดตั้งทับ');$('upd').hidden=true});
+checkApk();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkApk()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadRules()});
 }
 </script>

@@ -98,7 +98,7 @@ jobs:
         run: |
           gh release delete android-latest --yes --cleanup-tag || true
           gh release create android-latest SmartLabelCheck.apk \
-            --title "SmartLabel Check · Android (ล่าสุด)" \
+            --title "SmartLabel Check v$(grep -oP "APP_VER='\\K[^']+" index.html) · Android (ล่าสุด)" \
             --notes "สร้างอัตโนมัติจาก commit ${GITHUB_SHA::7} · ดาวน์โหลด SmartLabelCheck.apk แล้วติดตั้งบนมือถือ Android" \
             --target "$GITHUB_SHA"
 
