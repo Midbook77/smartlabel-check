@@ -266,6 +266,7 @@ body.out .tabs,body.out .demo{display:none}
 <label class="chk w"><input type="checkbox" id="company">ผู้รับเป็นบริษัทหรือร้านค้า</label>
 </div>
 <div class="shot" id="shShot" hidden><div class="cap2"><span><b>รูปที่ถ่าย</b> · ดูบริการ เลขพัสดุ ปลายทาง แล้วกรอกด้านบน</span><span>แตะเพื่อขยาย</span></div><img id="shImg" alt="รูปจ่าหน้าที่ถ่ายไว้"></div>
+<details id="shRaw" hidden style="margin-top:12px;font-size:13px;color:var(--soft)"><summary>ข้อความที่ระบบอ่านได้จากรูป</summary><pre id="shRawT" style="white-space:pre-wrap;word-break:break-word;font-size:12px;background:#f4f6fb;border-radius:8px;padding:8px;max-height:240px;overflow:auto"></pre></details>
 <div class="shbtns"><button class="btn" id="shCancel" style="flex:1">ยกเลิก</button><button class="btn red" id="shOk" style="flex:2">ตรวจผล</button></div>
 </div></div>
 <div class="zoom" id="zoom" role="dialog" aria-modal="true" aria-label="รูปจ่าหน้าขนาดใหญ่"><button class="x" id="zoomX">ปิด</button><img id="zoomImg" alt="รูปจ่าหน้าขนาดใหญ่"><div class="zh">แตะรูปเพื่อซูมเข้า/ออก · เลื่อนเพื่อดูส่วนอื่น</div></div>
@@ -366,7 +367,7 @@ document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{if(
 
 function evalp(d){const r=RULES.map(x=>{const y=runRule(x,d);return y&&{...y,id:x.id,memo:x.memo_id||''}}).filter(Boolean);const rank={stop:0,warn:1,ok:2};return r.sort((a,b)=>rank[a.lv]-rank[b.lv])}
 function assess(d,doneSet){const res=evalp(d);
- if(d.src==='photo'){const CN={gift:'Gift',merch:'Merchandise',doc:'Documents',sample:'Commercial Sample',other:'Other'};res.splice(res.findIndex(x=>x.lv==='ok')<0?res.length:res.findIndex(x=>x.lv==='ok'),0,{lv:'warn',fix:'tick',id:'CN22',t:`ตรวจช่องที่ติ๊กบน CN22 ว่าเป็น ${CN[d.cat]}`,r:'ระบบอ่านช่องติ๊กจากภาพไม่ได้ ช่องนี้ใช้ตัดสินเงื่อนไขบางบริการ'})}
+ if(d.src==='photo'){const CN={gift:'Gift',merch:'Merchandise',doc:'Documents',sample:'Commercial Sample',other:'Other'};res.splice(res.findIndex(x=>x.lv==='ok')<0?res.length:res.findIndex(x=>x.lv==='ok'),0,{lv:'warn',fix:'tick',id:'CN22',t:`ตรวจช่องที่ติ๊กบน CN22 ว่าเป็น ${CN[d.cat]}`,r:d.catSeen?'ระบบเห็นว่าติ๊กช่องนี้ ช่วยยืนยันอีกครั้ง ช่องนี้ใช้ตัดสินเงื่อนไขบางบริการ':'ระบบอ่านช่องติ๊กจากภาพไม่ได้ ช่องนี้ใช้ตัดสินเงื่อนไขบางบริการ'})}
  const open=res.filter(x=>x.lv==='stop'||(x.lv==='warn'&&!doneSet.has(x.id))),stop=res.some(x=>x.lv==='stop');
  return {res,open,lv:stop?'stop':open.length?'warn':'ok'}}
 function drawResult(){
@@ -476,7 +477,7 @@ $('service').innerHTML='<option value="">— เลือก —</option>'+SERVI
 const F=['trk','country','service','items','value','currency','origin','category'];
 function openSheet(note){const d=cur||{};$('shNote').textContent=note||'ตรวจสิ่งที่ระบบอ่านได้ แก้ถ้าไม่ถูกต้อง';
  $('trk').value=d.trk||'';$('country').value=d.c||'';$('service').value=d.s||'';$('items').value=d.items||'';$('value').value=isNaN(d.v)?'':d.v;
- $('currency').value=d.cur||'USD';$('origin').value=d.o||'';$('weight').value=d.w>0?d.w:'';$('category').value=d.cat||'gift';$('company').checked=!!d.co;$('sheet').classList.add('on');$('country').focus()}
+ $('currency').value=d.cur||'USD';$('origin').value=d.o||'';$('weight').value=d.w>0?d.w:'';$('category').value=d.cat||'gift';$('company').checked=!!d.co;$('shRaw').hidden=!d.raw;$('shRaw').open=false;$('shRawT').textContent=(d.raw||'').trim();$('sheet').classList.add('on');$('country').focus()}
 const closeSheet=()=>$('sheet').classList.remove('on');
 $('trk').addEventListener('input',()=>{const s=svcFromTrk($('trk').value);if(s&&(!$('service').value||$('service').dataset.auto==='1')){$('service').value=s;$('service').dataset.auto='1';
  $('shNote').textContent=`เลือกบริการให้จากเลขพัสดุ: ${$('trk').value.trim().slice(0,2).toUpperCase()} = ${SVC[s]}`}});
@@ -513,19 +514,21 @@ function parse(text){
  const m2=T.match(/(USD|EUR|THB|\$|€)\s*([0-9]+(?:[.,][0-9]+)?)/);
  if(m1){v=parseFloat(m1[1].replace(',','.'));if(m1[2])cu=m1[2]}else if(m2){cu=m2[1]==='$'?'USD':m2[1]==='€'?'EUR':m2[1];v=parseFloat(m2[2].replace(',','.'))}
  let items='',o='';
- const line=T.match(/([A-Z][A-Z \-]{2,40}?)\s+(TH|CN|US|JP)\s+[0-9OI]/);
+ let line=T.match(/([A-Z][A-Z \-]{2,40}?)\s+(TH|CN|US|JP)\s+[0-9OI]/);
  const im=T.match(/(?:DESCRIPTION|CONTENTS?)[^A-Z]{0,4}([A-Z0-9 ,\-]{2,60}?)(?= QTY| VALUE| WEIGHT| HS| ORIGIN| CATEGORY|$)/);
+ const okCode=x=>x==='TH'||codes.has(x);
+ if(line&&/\b(ORIGIN|COUNTRY|GOODS)\b/.test(line[1]))line=null;
  if(line){items=line[1].replace(/^.*\bCONTENTS?\b\s*/,'').replace(/^.*\b(GIFT|MERCHANDISE|OTHER|DOCUMENTS|SAMPLE)\b\s*/,'').trim();o=line[2]}else if(im)items=im[1].trim();
- const om=T.match(/ORIGIN[^A-Z]{0,4}([A-Z]{2})\b/);if(!o&&om)o=om[1];
+ if(!o)for(const m of T.matchAll(/ORIGIN(?: OF GOODS?)?[^A-Z]{0,6}([A-Z]{2})\b/g))if(okCode(m[1])){o=m[1];break}
  const hm=T.match(/(?:USD|EUR|THB)\s+(\d{6,10})\b/)||T.match(/HS[^0-9]{0,12}(\d{6,10})/);
  const toPart=T.slice(Math.max(T.lastIndexOf(' TO'),0));
  const co=/\b(CO\.?,? ?LTD|COMPANY|CORP|INC\.?|LLC|GMBH|SARL|LIMITED|SHOP|STORE)\b/.test(toPart);
  const cat=/☑ ?MERCHANDISE|MERCHANDISE/.test(T)&&!/☑ ?GIFT/.test(T)?'merch':/\bGIFT\b/.test(T)?'gift':/DOCUMENT/.test(T)?'doc':'other';
  let w=NaN;const wm=T.match(/GROSS WEIGHT[^0-9]{0,8}([0-9]+(?:[.,][0-9]+)?)/)||T.match(/WEIGHT[^0-9]{0,10}([0-9]+(?:[.,][0-9]+)?)\s*KG/);
- const wl=T.match(/[A-Z][A-Z \-]{2,40}?\s+(?:TH|CN|US|JP)\s+(\d{1,3})\s+([0-9]+[.,][0-9]+)\s/);
- if(wm)w=parseFloat(wm[1].replace(',','.'));else if(wl)w=+(parseInt(wl[1],10)*parseFloat(wl[2].replace(',','.'))).toFixed(3);
+ const wl=T.match(/[A-Z][A-Z \-]{2,40}?\s+(?:TH|CN|US|JP)\s+\d{1,4}\s+([0-9]+[.,][0-9]+)\s/);
+ if(wm)w=parseFloat(wm[1].replace(',','.'));else if(wl)w=parseFloat(wl[1].replace(',','.'));/* CN22 weight column is the weight of that line, not per piece */
  const trk=findTrk(T),ps=svcFromTrk(trk);if(ps)s=ps;
- return{trk,c,s,items,it:' '+items+' ',v,cur:cu,o,co,cat,hs:hm?hm[1]:'',w:w>0&&w<100?w:NaN,raw:T};
+ return{trk,c,s,items,it:' '+items+' ',v,cur:cu,o,co,cat,hs:hm?hm[1]:'',w:w>0&&w<100?w:NaN,raw:String(text)};
 }
 /* ---------- samples (made-up parcels) ---------- */
 const SAMPLES=[
@@ -549,11 +552,20 @@ let worker=null;
 async function getWorker(){if(worker)return worker;const base=new URL('.',location.href).href;
  worker=await Tesseract.createWorker('eng',1,{workerPath:base+'lib/worker.min.js',corePath:base+'lib/core',langPath:base+'lang',gzip:true,cacheMethod:'none',workerBlobURL:false,
   logger:m=>{if(m.status==='recognizing text')$('status').textContent='กำลังอ่านจ่าหน้า '+Math.round(m.progress*100)+'%'}});return worker}
+/* barcode: the browser's own reader where it exists (Chrome), otherwise ZXing (always in the Android app, whose WebView has none) */
+let zxP=null;
+function loadZx(){return zxP||(zxP=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='lib/zxing/reader.js';
+ sc.onload=()=>{const wasm=new URL('lib/zxing/zxing_reader.wasm',location.href).href;ZXingWASM.prepareZXingModule({overrides:{locateFile:(p,pre)=>p.endsWith('.wasm')?wasm:pre+p}});ok(ZXingWASM)};
+ sc.onerror=()=>{zxP=null;no(new Error('zxing'))};document.head.appendChild(sc)}))}
+const timeout=(p,ms,v)=>Promise.race([p,new Promise(ok=>setTimeout(()=>ok(v),ms))]);
+function pickTrk(list){for(const x of list||[]){const t=String(x||'').replace(/\s/g,'').toUpperCase();if(s10ok(t))return t}return ''}
 async function readBarcode(img){
- /* Native barcode reader (Chrome on Android). Where the browser has none, the tracking number comes from the text instead. */
- if(!('BarcodeDetector' in window))return '';
- try{const r=await Promise.race([new BarcodeDetector({formats:['code_128']}).detect(img),new Promise(ok=>setTimeout(()=>ok([]),4000))]);
-  for(const b of r){const t=b.rawValue.replace(/\s/g,'').toUpperCase();if(s10ok(t))return t}}catch(e){}
+ if('BarcodeDetector' in window){try{const r=await timeout(new BarcodeDetector({formats:['code_128']}).detect(img),4000,[]);const t=pickTrk(r.map(b=>b.rawValue));if(t)return t}catch(e){}}
+ try{const Z=await timeout(loadZx(),8000,null);if(!Z)return '';
+  for(const max of [2000,1200]){const w=img.naturalWidth,h=img.naturalHeight,sc=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');
+   c.width=Math.round(w*sc);c.height=Math.round(h*sc);const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,c.width,c.height);
+   const r=await timeout(Z.readBarcodes(x.getImageData(0,0,c.width,c.height),{formats:['Code128'],tryHarder:true,tryRotate:true,tryInvert:false,maxNumberOfSymbols:4}),6000,[]);
+   const t=pickTrk(r.filter(b=>b.isValid!==false).map(b=>b.text));if(t)return t}}catch(e){}
  return ''}
 function rot(img,deg){const c=document.createElement('canvas'),w=img.naturalWidth,h=img.naturalHeight,sc=Math.min(1,1600/Math.max(w,h));
  c.width=(deg%180?h:w)*sc;c.height=(deg%180?w:h)*sc;const x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(deg*Math.PI/180);x.drawImage(img,-w*sc/2,-h*sc/2,w*sc,h*sc);
@@ -562,24 +574,43 @@ function rot(img,deg){const c=document.createElement('canvas'),w=img.naturalWidt
 /* In the Android app (Capacitor) the text is read by Google ML Kit on the device: much faster than Tesseract. */
 const CAP=window.Capacitor;
 const NATIVE=!!(CAP&&CAP.nativePromise&&((CAP.getPlatform&&CAP.getPlatform()==='android')||CAP.platform==='android'));
-function toB64(img){const w=img.naturalWidth,h=img.naturalHeight,sc=Math.min(1,2000/Math.max(w,h)),cv=document.createElement('canvas');
- cv.width=Math.round(w*sc);cv.height=Math.round(h*sc);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.9).split(',')[1]}
-async function mlkit(b64,deg){const r=await CAP.nativePromise('CapacitorPluginMlKitTextRecognition','detectText',{base64Image:b64,rotation:deg});return (r&&r.text)||''}
+function toB64(cv){return cv.toDataURL('image/jpeg',.9).split(',')[1]}
+async function mlkit(b64,deg){const r=await CAP.nativePromise('CapacitorPluginMlKitTextRecognition','detectText',{base64Image:b64,rotation:deg})||{};
+ const words=[];(r.blocks||[]).forEach(b=>(b.lines||[]).forEach(l=>(l.elements||[]).forEach(e=>e.boundingBox&&words.push({t:e.text,x0:e.boundingBox.left,y0:e.boundingBox.top,x1:e.boundingBox.right,y1:e.boundingBox.bottom}))));
+ return {text:rowsText(r)||r.text||'',words}}
+/* ML Kit returns text block by block (a table comes out column by column); put lines that sit at the same height back on one row */
+function rowsText(r){const L=[];(r.blocks||[]).forEach(b=>(b.lines||[]).forEach(l=>l.boundingBox&&l.text&&L.push(l)));if(!L.length)return '';
+ const bb=l=>l.boundingBox,hs=L.map(l=>bb(l).bottom-bb(l).top).sort((a,b)=>a-b),mh=Math.max(4,hs[hs.length>>1]);
+ L.sort((a,b)=>(bb(a).top+bb(a).bottom)-(bb(b).top+bb(b).bottom));const rows=[];
+ for(const l of L){const cy=(bb(l).top+bb(l).bottom)/2,last=rows[rows.length-1];
+  if(last&&Math.abs(cy-last.cy)<mh*.6){last.l.push(l);last.cy+=(cy-last.cy)/last.l.length}else rows.push({cy,l:[l]})}
+ return rows.map(x=>x.l.sort((a,b)=>bb(a).left-bb(b).left).map(l=>l.text).join('  ')).join('\n')}
+/* CN22 category: find the words Gift / Merchandise / ... and see which checkbox just left of them holds the most ink */
+function tickFrom(canvas,words){if(!canvas||!words||!words.length)return '';
+ const K=[[/^DOCUMENTS?$/,'doc'],[/^COMMERCIAL$/,'sample'],[/^MERCHANDISE$/,'merch'],[/^GIFT$/,'gift'],[/^OTHERS?$/,'other']],x=canvas.getContext('2d',{willReadFrequently:true}),got=[];
+ for(const [re,k] of K){const w=words.find(w=>re.test(String(w.t).toUpperCase().replace(/[^A-Z]/g,'')));if(!w)continue;const h=w.y1-w.y0;if(h<6)continue;
+  const bx=Math.max(0,Math.round(w.x0-h*1.5)),bw=Math.round(h*1.35),by=Math.round(w.y0),bh=Math.round(h);if(bw<4)continue;
+  const d=x.getImageData(bx,by,bw,bh).data;let sum=0;for(let i=0;i<d.length;i+=4)sum+=.3*d[i]+.59*d[i+1]+.11*d[i+2];got.push([k,sum/(d.length/4)])}
+ if(got.length<3)return '';got.sort((a,b)=>a[1]-b[1]);return got[1][1]-got[0][1]>12?got[0][0]:''}
+function canvasOf(img,max){const w=img.naturalWidth,h=img.naturalHeight,sc=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*sc);c.height=Math.round(h*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.sc=sc;return c}
 const score=q=>(q.c?2:0)+(q.trk?2:0)+(q.items?1:0)+(q.v>0?1:0);
 /* read one label photo: barcode first, then text (ML Kit in the app, Tesseract on the web) */
 async function readLabel(f,img,say){
  await img.decode().catch(()=>{});
- const trk=await readBarcode(img);
- let p={trk,c:'',s:svcFromTrk(trk),items:'',it:'  ',v:NaN,cur:'USD',o:'',co:false,cat:'other',hs:'',raw:''};
- if(NATIVE){const b64=toB64(img);
+ say('กำลังอ่านบาร์โค้ด…');const trk=await readBarcode(img);
+ let p={trk,c:'',s:svcFromTrk(trk),items:'',it:'  ',v:NaN,cur:'USD',o:'',co:false,cat:'other',hs:'',raw:''},tick='';
+ const take=(q,sc)=>{p={...q,trk:trk||q.trk,sc};if(trk&&svcFromTrk(trk))p.s=svcFromTrk(trk)};
+ if(NATIVE){const cv=canvasOf(img,2000),b64=toB64(cv);
   for(const deg of [0,90,270]){say('กำลังอ่านข้อความ'+(deg?' (หมุนภาพ '+deg+'°)':'')+'…');
-   const q=parse(await mlkit(b64,deg));const sc=score(q);
-   if(sc>(p.sc||0)){p={...q,trk:trk||q.trk,sc};if(trk&&svcFromTrk(trk))p.s=svcFromTrk(trk)}if(q.c&&(q.trk||trk))break}
+   const r=await mlkit(b64,deg),q=parse(r.text),sc=score(q);if(deg===0)tick=tickFrom(cv,r.words);
+   if(sc>(p.sc||0))take(q,sc);if(q.c&&(q.trk||trk))break}
  }else if(window.Tesseract){const w=await getWorker();
   for(const deg of [0,90,270]){say('กำลังอ่านข้อความ'+(deg?' (หมุนภาพ '+deg+'°)':'')+'…');
    const src=deg?rot(img,deg):f;if(deg)await src.decode().catch(()=>{});
-   const {data}=await w.recognize(src);const q=parse(data.text||'');const sc=score(q);
-   if(sc>(p.sc||0)){p={...q,trk:trk||q.trk,sc};if(trk&&svcFromTrk(trk))p.s=svcFromTrk(trk)}if(q.c&&(q.trk||trk))break}}
+   const {data}=await w.recognize(src),q=parse(data.text||''),sc=score(q);
+   if(deg===0)tick=tickFrom(canvasOf(img,1e5),(data.words||[]).map(x=>({t:x.text,...x.bbox})));
+   if(sc>(p.sc||0))take(q,sc);if(q.c&&(q.trk||trk))break}}
+ if(tick){p.cat=tick;p.catSeen=true}
  p.src='photo';p.via='photo';p.fromBarcode=!!trk;return p}
 
 /* ---------- multi-parcel batch: shoot one after another, check the whole set, accept once ---------- */

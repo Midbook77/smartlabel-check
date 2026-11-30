@@ -4,7 +4,7 @@
   "private": true,
   "description": "SmartLabel Check: web app plus Android app (Capacitor) with Google ML Kit text recognition",
   "scripts": {
-    "www": "rm -rf www && mkdir -p www && cp -r index.html admin.html config.js manifest.json icons www/"
+    "www": "rm -rf www && mkdir -p www && cp -r index.html admin.html config.js manifest.json icons www/ && mkdir -p www/lib && cp -r lib/zxing www/lib/"
   },
   "dependencies": {
     "@capacitor/android": "8.6.3",
