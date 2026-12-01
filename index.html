@@ -294,7 +294,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="lib/tesseract.min.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.4.1';
+const APP_VER='1.5.0';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -378,6 +378,16 @@ function assess(d,doneSet){const res=evalp(d);
  if(d.src==='photo'){const at=res.findIndex(x=>x.lv!=='stop'),put=o=>res.splice(at<0?res.length:at,0,o);
   if((d.trks||[]).length>1)put({lv:'warn',fix:'tick',id:'TWO_TRK',memo:'P860',t:'จ่าหน้ามีเลขพัสดุ 2 หมายเลข: ลอกหรือปิดจ่าหน้าและบาร์โค้ดเก่าให้เหลือหมายเลขเดียว',r:'ระบบเห็นในรูป: '+d.trks.join(', ')+' · ชิ้นงาน 2 หมายเลข/2 บาร์โค้ดถูกแจ้งเหตุที่ ศป.สภ. ทุกเดือน'});
   if((d.dests||[]).length>1)put({lv:'warn',fix:'tick',id:'TWO_DEST',memo:'P860',t:'จ่าหน้ามี 2 ประเทศปลายทาง: ถามผู้ฝากแล้วแก้ให้เหลือประเทศเดียว',r:'ระบบเห็นในรูป: '+d.dests.map(x=>(NAME[x]||x)+' ('+x+')').join(', ')+' · ชิ้นงานจ่าหน้า 2 ปลายทางถูกแจ้งเหตุที่ ศป.สภ. ทุกเดือน'})}
+ /* checks from the 4PL return lists (Oct–Nov 2569) that need the tracking prefix or the raw label text */
+ {const R=' '+String(d.raw||'').toUpperCase().replace(/\s+/g,' ')+' ',trk=String(d.trk||'').toUpperCase(),ep=/^EPACKET/.test(d.s||''),add=o=>{const at=res.findIndex(x=>x.lv!=='stop');res.splice(o.lv==='stop'?0:(at<0?res.length:at),0,{memo:'Y4PL',...o})};
+  if(/^LA/.test(trk)&&/\bHAWAII\b|\bALASKA\b|\bPUERTO RICO\b|\b(APO|FPO|DPO)\b|\b(HI|AK)\s*,?\s*9\d{4}\b|\bPR\s*,?\s*00\d{3}\b/.test(R))
+   add({lv:'stop',id:'LA_LI',t:'ปลายทาง Hawaii, Alaska, Puerto Rico หรือฐานทัพ APO/FPO/DPO ต้องใช้อักษร LI ไม่ใช่ LA',r:'เลขพัสดุนี้ขึ้นต้น LA · 4PL ส่งคืนกรณีนี้ทุกชิ้น ให้ลูกค้าออกเลขใหม่ใน D-Post Inter เป็นหมวด LI'});
+  if(d.s==='EPACKET_DDP'&&/IOSS/.test(R)){const m=R.match(/IOSS[^A-Z0-9]{0,8}([A-Z0-9]{4,16})/);if(!m||!/^IM\d{10}$/.test(m[1]))
+   add({lv:'stop',id:'IOSS_FMT',t:'เลข IOSS ผิดรูปแบบ: ต้องเป็น IM ตามด้วยตัวเลข 10 หลัก',r:(m?'ระบบอ่านได้ '+m[1]+' · ':'')+'4PL ส่งคืนเพราะ IOSS ผิดรูปแบบ 154 ชิ้นใน ต.ค.–พ.ย. 2569 ให้ลูกค้าแก้ใน D-Post Inter'})}
+  if(d.src==='photo'&&ep&&R.trim()&&!/D\s?-?\s?POST/.test(R))
+   add({lv:'warn',fix:'tick',id:'DPOST',t:'ตรวจว่าจ่าหน้าพิมพ์จาก D-Post Inter',r:'ระบบไม่เห็นคำว่า D-Post Inter บนจ่าหน้า · ePacket ต้องจัดทำจ่าหน้าผ่าน D-Post Inter เท่านั้น ถ้าไม่ใช่ 4PL จะส่งคืน'});
+  if(ep&&String(d.items||'').trim().length>50)
+   add({lv:'warn',fix:'data',id:'DESC50',t:'คำสำแดงยาวเกิน 50 ตัวอักษร: ย่อชื่อสิ่งของให้สั้นลง',r:'ตอนนี้ยาว '+String(d.items).trim().length+' ตัวอักษร · 4PL ส่งคืนคำสำแดงที่ยาวเกิน 50 ตัวอักษร'})}
  const open=res.filter(x=>x.lv==='stop'||(x.lv==='warn'&&!doneSet.has(x.id))),stop=res.some(x=>x.lv==='stop');
  return {res,open,lv:stop?'stop':open.length?'warn':'ok'}}
 function drawResult(){
