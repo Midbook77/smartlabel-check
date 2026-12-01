@@ -42,6 +42,9 @@ jobs:
         run: |
           M=android/app/src/main/AndroidManifest.xml
           grep -q 'android.permission.CAMERA' $M || sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <application#' $M
+          # Android 11+: without this the app cannot see the camera app, and the camera button falls back to the gallery
+          grep -q 'IMAGE_CAPTURE' $M || sed -i 's#<application#<queries>\n        <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>\n    </queries>\n    <application#' $M
+          grep -n -A3 '<queries>' $M
           for d in android/app/src/main/res/mipmap-*; do
             for f in ic_launcher.png ic_launcher_round.png ic_launcher_foreground.png; do
               [ -f "$d/$f" ] && cp icons/icon-512.png "$d/$f"
