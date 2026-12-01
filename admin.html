@@ -127,7 +127,7 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:60
 <div class="form">
 <label class="f">รหัสกฎ<input id="f_id" placeholder="เช่น R9" maxlength="12"></label>
 <label class="f">ลำดับ<input id="f_sort" type="number" step="1"></label>
-<label class="f">ระดับ<select id="f_level"><option value="warn">เหลือง · แก้ได้ทันที</option><option value="stop">แดง · หยุดก่อน</option></select></label>
+<label class="f">ระดับ<select id="f_level"><option value="warn">เหลือง · แก้ได้ทันที</option><option value="info">ฟ้า · แจ้งเตือนเท่านั้น ไม่ต้องติ๊ก</option><option value="stop">แดง · หยุดก่อน</option></select></label>
 <label class="f">วิธีแก้<select id="f_fix"><option value="tick">พนักงานทำแล้วติ๊ก</option><option value="data">ต้องแก้ข้อมูล</option></select></label>
 <label class="f w">ใช้กับ (ข้อความที่แสดงในรายการกฎ)<input id="f_scope"></label>
 <label class="f w">สิ่งที่พนักงานต้องทำ<input id="f_title"></label>
@@ -252,7 +252,7 @@ $('mSave').addEventListener('click',async()=>{const row={};['id','kind','doc_no'
  if(error){$('mErr').textContent='บันทึกไม่ได้: '+error.message;return}$('msheet').classList.remove('on');toast('บันทึกแล้ว');loadMemos()});
 async function loadRules(){await fetchMemos();const {data,error}=await sb.from('rules').select('*').order('sort').order('id');if(error){toast('โหลดกฎไม่ได้: '+error.message);return}rules=data;drawRules()}
 function drawRules(){const show=$('showOff').checked;const list=rules.filter(r=>show||r.active);
- $('ruleTable').innerHTML='<tr><th>รหัส</th><th>ระดับ</th><th>ใช้กับ</th><th>สิ่งที่ต้องทำ</th><th>บันทึกอ้างอิง</th><th>แก้ล่าสุด</th></tr>'+list.map(r=>`<tr class="click" data-id="${esc(r.id)}" tabindex="0"><td><b>${esc(r.id)}</b></td><td><span class="tag ${!r.active?'g-off':r.level==='stop'?'g-stop':'g-warn'}">${!r.active?'ปิดอยู่':r.level==='stop'?'แดง':'เหลือง'}</span></td><td>${esc(r.scope)}</td><td>${esc(r.title)}</td><td class="muted">${esc((memos.find(m=>m.id===r.memo_id)||{}).doc_no||'—')}</td><td class="muted">${dt(r.updated_at)}</td></tr>`).join('')}
+ $('ruleTable').innerHTML='<tr><th>รหัส</th><th>ระดับ</th><th>ใช้กับ</th><th>สิ่งที่ต้องทำ</th><th>บันทึกอ้างอิง</th><th>แก้ล่าสุด</th></tr>'+list.map(r=>`<tr class="click" data-id="${esc(r.id)}" tabindex="0"><td><b>${esc(r.id)}</b></td><td><span class="tag ${!r.active?'g-off':r.level==='stop'?'g-stop':r.level==='info'?'g-off':'g-warn'}">${!r.active?'ปิดอยู่':r.level==='stop'?'แดง':r.level==='info'?'แจ้งเตือน':'เหลือง'}</span></td><td>${esc(r.scope)}</td><td>${esc(r.title)}</td><td class="muted">${esc((memos.find(m=>m.id===r.memo_id)||{}).doc_no||'—')}</td><td class="muted">${dt(r.updated_at)}</td></tr>`).join('')}
 $('showOff').addEventListener('change',drawRules);
 $('ruleTable').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(tr)openRule(rules.find(r=>r.id===tr.dataset.id))});
 $('ruleTable').addEventListener('keydown',e=>{if(e.key==='Enter'){const tr=e.target.closest('tr[data-id]');if(tr)openRule(rules.find(r=>r.id===tr.dataset.id))}});

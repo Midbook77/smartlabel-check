@@ -69,7 +69,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 .cc{display:inline-block;font-weight:700;background:var(--blue);color:#fff;border-radius:5px;padding:0 6px;font-size:13px;margin-right:4px}
 .todo{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 .todo li{border:1.5px solid var(--line);border-radius:12px;padding:12px;display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
-.todo li.l-stop{border-color:#f3b6b8;background:#fff5f5}.todo li.l-warn{border-color:#f4d77a;background:#fffbea}.todo li.done{border-color:#bfe3cb;background:#f2fbf5}
+.todo li.l-stop{border-color:#f3b6b8;background:#fff5f5}.todo li.l-warn{border-color:#f4d77a;background:#fffbea}.todo li.done{border-color:#bfe3cb;background:#f2fbf5}.tag.g-info{background:#e3eefc;color:#1d4fa3}.todo li.l-info{border-color:#bcd3f5;background:#f2f7ff}
 .todo .t{font-weight:600;line-height:1.4}.todo small{display:block;color:var(--soft);font-size:13px;margin-top:2px}
 .todo input[type=checkbox]{width:24px;height:24px;margin:2px 0 0;accent-color:var(--ok)}
 .ico{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:15px;font-weight:700;margin-top:2px}
@@ -294,7 +294,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="lib/tesseract.min.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.4.0';
+const APP_VER='1.4.1';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -344,7 +344,7 @@ function runRule(r,d){
  if(L(r.label_keywords).length){const raw=' '+String(d.raw||'').toUpperCase().replace(/\s+/g,' ')+' ';
   const lk=has(raw,r.label_keywords.map(k=>String(k).toUpperCase()));if(!lk.length)return null;kw=kw.concat(lk)}
  let reason=(r.reason||'').replace('{kw}',kw.join(', '));
- const out=t=>r.level==='stop'?S(t,reason):W(t,reason,r.fix||'tick');
+ const out=t=>r.level==='stop'?S(t,reason):r.level==='info'?{lv:'info',t,r:reason}:W(t,reason,r.fix||'tick');
  if(r.require_text){
   if(d.raw&&squash(d.raw).includes(squash(r.require_text)))return r.ok_text?O(r.ok_text,'ระบบอ่านเจอในรูป · พนักงานตรวจว่าเป็นข้อความพิมพ์ ไม่ใช่เขียนมือ'):null;
   if(!d.raw)reason+=' · กรอกข้อมูลเอง ระบบตรวจจากรูปไม่ได้ ให้ดูที่ใบรับฝาก';else reason+=' · ระบบไม่พบข้อความนี้ในรูป';
@@ -372,7 +372,7 @@ function go(s){if(s!=='result'&&s!=='batch'&&bItem)leaveItem(true);if(s==='scan'
  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.s===(s==='result'||s==='batch'?'scan':s)));window.scrollTo(0,0)}
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{if(t.dataset.s==='scan'&&batch&&!bItem)go('batch');else if(t.dataset.s==='scan'&&cur)go('result');else go(t.dataset.s);if(t.dataset.s==='hist')drawHist()}));
 
-function evalp(d){const r=RULES.map(x=>{const y=runRule(x,d);return y&&{...y,id:x.id,memo:x.memo_id||''}}).filter(Boolean);const rank={stop:0,warn:1,ok:2};return r.sort((a,b)=>rank[a.lv]-rank[b.lv])}
+function evalp(d){const r=RULES.map(x=>{const y=runRule(x,d);return y&&{...y,id:x.id,memo:x.memo_id||''}}).filter(Boolean);const rank={stop:0,warn:1,info:2,ok:3};return r.sort((a,b)=>rank[a.lv]-rank[b.lv])}
 function assess(d,doneSet){const res=evalp(d);
  if(d.src==='photo'){const CN={gift:'Gift',merch:'Merchandise',doc:'Documents',sample:'Commercial Sample',other:'Other'};res.splice(res.findIndex(x=>x.lv==='ok')<0?res.length:res.findIndex(x=>x.lv==='ok'),0,{lv:'warn',fix:'tick',id:'CN22',t:`ตรวจช่องที่ติ๊กบน CN22 ว่าเป็น ${CN[d.cat]}`,r:d.catSeen?'ระบบเห็นว่าติ๊กช่องนี้ ช่วยยืนยันอีกครั้ง ช่องนี้ใช้ตัดสินเงื่อนไขบางบริการ':'ระบบอ่านช่องติ๊กจากภาพไม่ได้ ช่องนี้ใช้ตัดสินเงื่อนไขบางบริการ'})}
  if(d.src==='photo'){const at=res.findIndex(x=>x.lv!=='stop'),put=o=>res.splice(at<0?res.length:at,0,o);
@@ -386,18 +386,19 @@ function drawResult(){
  $('banner').className='banner b-'+lv;
  $('banner').innerHTML=`<div class="k">ผลการตรวจ</div><h2>${H[0]}</h2><p>${H[1]}</p>`;
  $('parcel').innerHTML=`<b>เลขพัสดุ</b><span>${esc(d.trk||'—')}</span><b>ปลายทาง</b><span><span class="cc">${esc(d.c)}</span>${esc(NAME[d.c]||'—')}</span><b>บริการ</b><span>${esc(SVC[d.s]||'—')}${d.s&&svcFromTrk(d.trk)===d.s?' <small style="color:var(--soft)">(จากเลขพัสดุ)</small>':''}</span><b>สิ่งของ</b><span>${esc(d.items||'—')}${d.hs?' · HS '+esc(d.hs):''}</span><b>มูลค่า</b><span>${isNaN(d.v)?'—':esc(d.v)+' '+esc(d.cur)} · origin ${esc(d.o||'—')}</span><b>น้ำหนัก</b><span>${d.w>0?esc(d.w)+' กก.':'—'}</span>`;
- const bad=res.filter(x=>x.lv!=='ok'),good=res.filter(x=>x.lv==='ok');
+ const bad=res.filter(x=>x.lv==='stop'||x.lv==='warn'),good=res.filter(x=>x.lv==='ok'),info=res.filter(x=>x.lv==='info');
  $('todoHead').textContent=bad.length?'สิ่งที่ต้องทำก่อนรับฝาก':'ไม่มีรายการที่ต้องแก้';
  $('todo').innerHTML=bad.map(x=>{
   if(x.lv==='stop')return `<li class="l-stop"><span class="ico i-stop">!</span><div><div class="t">${esc(x.t)}</div><small>${esc(x.r)}</small>${memoLink(x.memo)}<div class="acts"><button class="btn blue" data-a="edit">เปลี่ยนบริการ / แก้ข้อมูล</button><button class="btn" data-a="reject">ปฏิเสธรับฝาก</button></div></div></li>`;
   if(x.fix==='data')return `<li class="l-warn"><span class="ico" style="background:#c98a00">!</span><div><div class="t">${esc(x.t)}</div><small>${esc(x.r)}</small>${memoLink(x.memo)}<div class="acts"><button class="btn blue" data-a="edit">แก้ข้อมูล</button></div></div></li>`;
   const on=done.has(x.id);
   return `<li class="${on?'done':'l-warn'}"><input type="checkbox" data-id="${x.id}" ${on?'checked':''} aria-label="ทำแล้ว: ${esc(x.t)}"><div><div class="t">${esc(x.t)}</div><small>${esc(x.r)}${on?' · ทำแล้ว':''}</small>${memoLink(x.memo)}</div></li>`}).join('')+
+  info.map(x=>`<li class="l-info"><span class="ico" style="background:#2b6cd6">i</span><div><div class="t">${esc(x.t)}</div><small>${esc(x.r)}</small>${memoLink(x.memo)}</div></li>`).join('')+
   good.map(x=>`<li class="done"><span class="ico i-ok">✓</span><div><div class="t">${esc(x.t)}</div>${x.r?`<small>${esc(x.r)}</small>`:''}${memoLink(x.memo)}</div></li>`).join('')||
   `<li class="done"><span class="ico i-ok">✓</span><div><div class="t">ไม่พบเงื่อนไขพิเศษสำหรับปลายทางและบริการนี้</div><small>ตรวจตามขั้นตอนปกติ</small></div></li>`;
  $('done').disabled=lv!=='ok';$('done').textContent=lv==='ok'?(bItem?'เรียบร้อย กลับรายการ':'ยืนยันรับฝาก'):lv==='stop'?'รับฝากไม่ได้':'ทำให้ครบก่อน';
  $('back').lastChild.textContent=bItem?'กลับรายการชุดนี้':'กลับหน้าสแกน';
- if(!cur.firstLv){cur.firstLv=lv;cur.firstIds=res.filter(x=>x.lv!=='ok').map(x=>x.id)}
+ if(!cur.firstLv){cur.firstLv=lv;cur.firstIds=res.filter(x=>x.lv==='stop'||x.lv==='warn'||x.lv==='info').map(x=>x.id)}
 }
 $('todo').addEventListener('change',e=>{const id=e.target.dataset.id;if(!id)return;e.target.checked?done.add(id):done.delete(id);drawResult()});
 $('todo').addEventListener('click',e=>{const a=e.target.dataset&&e.target.dataset.a;if(a==='edit')openSheet('แก้ข้อมูล หรือเปลี่ยนบริการ');if(a==='reject')finish('stop')});
@@ -479,7 +480,7 @@ $('msheet').addEventListener('click',e=>{if(e.target.id==='msheet')$('msheet').c
 function drawRules(){
  const ms=Object.values(MEMOS).sort((a,b)=>(b.doc_date||'').localeCompare(a.doc_date||''));
  $('memos').innerHTML=ms.map(m=>`<button class="memo-card" type="button" data-memo="${esc(m.id)}"><b>${esc(m.doc_no)}${m.doc_date?' · '+esc(thd(m.doc_date)):''}</b><span>${esc(m.title)}</span><small>${RULES.filter(r=>r.memo_id===m.id).length} กฎ · แตะเพื่อดูสาระสำคัญ</small></button>`).join('')||'<p class="empty">ยังไม่มีข้อมูลบันทึก</p>';
- $('rules').innerHTML=RULES.map(r=>`<div class="rule"><div class="h"><span>${esc(r.scope)}</span><span class="tag ${r.level==='stop'?'g-stop':'g-fix'}">${r.level==='stop'?'แดง':'เหลือง'}</span></div><p>${esc(r.title)}</p>${memoLink(r.memo_id)||'<small style="color:var(--soft)">ยังไม่ระบุบันทึกอ้างอิง</small>'}</div>`).join('')||'<p class="empty">ยังไม่มีกฎในระบบ</p>'}
+ $('rules').innerHTML=RULES.map(r=>`<div class="rule"><div class="h"><span>${esc(r.scope)}</span><span class="tag ${r.level==='stop'?'g-stop':r.level==='info'?'g-info':'g-fix'}">${r.level==='stop'?'แดง':r.level==='info'?'แจ้งเตือน':'เหลือง'}</span></div><p>${esc(r.title)}</p>${memoLink(r.memo_id)||'<small style="color:var(--soft)">ยังไม่ระบุบันทึกอ้างอิง</small>'}</div>`).join('')||'<p class="empty">ยังไม่มีกฎในระบบ</p>'}
 
 /* ---------- edit sheet ---------- */
 $('country').innerHTML='<option value="">— เลือก —</option>'+COUNTRIES.map(c=>`<option value="${c[0]}">${esc(c[1])}</option>`).join('');
