@@ -294,7 +294,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="lib/tesseract.min.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.3.0';
+const APP_VER='1.4.0';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -375,6 +375,9 @@ document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{if(
 function evalp(d){const r=RULES.map(x=>{const y=runRule(x,d);return y&&{...y,id:x.id,memo:x.memo_id||''}}).filter(Boolean);const rank={stop:0,warn:1,ok:2};return r.sort((a,b)=>rank[a.lv]-rank[b.lv])}
 function assess(d,doneSet){const res=evalp(d);
  if(d.src==='photo'){const CN={gift:'Gift',merch:'Merchandise',doc:'Documents',sample:'Commercial Sample',other:'Other'};res.splice(res.findIndex(x=>x.lv==='ok')<0?res.length:res.findIndex(x=>x.lv==='ok'),0,{lv:'warn',fix:'tick',id:'CN22',t:`ตรวจช่องที่ติ๊กบน CN22 ว่าเป็น ${CN[d.cat]}`,r:d.catSeen?'ระบบเห็นว่าติ๊กช่องนี้ ช่วยยืนยันอีกครั้ง ช่องนี้ใช้ตัดสินเงื่อนไขบางบริการ':'ระบบอ่านช่องติ๊กจากภาพไม่ได้ ช่องนี้ใช้ตัดสินเงื่อนไขบางบริการ'})}
+ if(d.src==='photo'){const at=res.findIndex(x=>x.lv!=='stop'),put=o=>res.splice(at<0?res.length:at,0,o);
+  if((d.trks||[]).length>1)put({lv:'warn',fix:'tick',id:'TWO_TRK',memo:'P860',t:'จ่าหน้ามีเลขพัสดุ 2 หมายเลข: ลอกหรือปิดจ่าหน้าและบาร์โค้ดเก่าให้เหลือหมายเลขเดียว',r:'ระบบเห็นในรูป: '+d.trks.join(', ')+' · ชิ้นงาน 2 หมายเลข/2 บาร์โค้ดถูกแจ้งเหตุที่ ศป.สภ. ทุกเดือน'});
+  if((d.dests||[]).length>1)put({lv:'warn',fix:'tick',id:'TWO_DEST',memo:'P860',t:'จ่าหน้ามี 2 ประเทศปลายทาง: ถามผู้ฝากแล้วแก้ให้เหลือประเทศเดียว',r:'ระบบเห็นในรูป: '+d.dests.map(x=>(NAME[x]||x)+' ('+x+')').join(', ')+' · ชิ้นงานจ่าหน้า 2 ปลายทางถูกแจ้งเหตุที่ ศป.สภ. ทุกเดือน'})}
  const open=res.filter(x=>x.lv==='stop'||(x.lv==='warn'&&!doneSet.has(x.id))),stop=res.some(x=>x.lv==='stop');
  return {res,open,lv:stop?'stop':open.length?'warn':'ok'}}
 function drawResult(){
@@ -502,6 +505,8 @@ $('manual').addEventListener('click',()=>{cur=null;done.clear();setShot(null);dr
 /* ---------- tracking number (UPU S10 check digit) ---------- */
 const W8=[8,6,4,2,3,5,9,7];
 function s10ok(t){const m=/^[A-Z]{2}(\d{8})(\d)[A-Z]{2}$/.exec(t);if(!m)return false;let x=0;for(let i=0;i<8;i++)x+=W8[i]*+m[1][i];let c=11-x%11;c=c===10?0:c===11?5:c;return c===+m[2]}
+function findAllTrk(T){const raw=T.replace(/[^A-Z0-9]/g,''),out=new Set();
+ for(let i=0;i+13<=raw.length;i++){const w=raw.slice(i,i+13);if(/^[A-Z]{2}\d{9}TH$/.test(w)&&s10ok(w))out.add(w)}return [...out]}
 function findTrk(T){
  const raw=T.replace(/[^A-Z0-9]/g,'');
  for(let i=0;i+13<=raw.length;i++){const w=raw.slice(i,i+13);if(!/^[A-Z]{2}.{9}TH$/.test(w))continue;
@@ -512,7 +517,7 @@ function findTrk(T){
 function parse(text){
  const T=' '+text.toUpperCase().replace(/\s+/g,' ')+' ';
  const codes=new Set(COUNTRIES.map(c=>c[0]));let c='';
- for(const m of T.matchAll(/\(([A-Z]{2})\)/g))if(m[1]!=='TH'&&codes.has(m[1]))c=m[1];
+ const dests=new Set();for(const m of T.matchAll(/\(([A-Z]{2})\)/g))if(m[1]!=='TH'&&codes.has(m[1])){c=m[1];dests.add(m[1])}
  if(!c){let pos=-1;for(const [code,,names] of COUNTRIES)for(const n of names){const i=T.lastIndexOf(n);if(i>pos){pos=i;c=code}}}
  let s='';if(/COURIER\s*POST\s*PLUS/.test(T))s='CPP';else if(/COURIER\s*POST/.test(T))s='CP';else if(/E-?\s?PACKET\s*DDP/.test(T))s='EPACKET_DDP';
  else if(/E-?\s?PACKET\s*ALL-?\s?IN/.test(T))s='EPACKET_ALLIN';else if(/E-?\s?PACKET/.test(T))s='EPACKET';else if(/\bEMS\b/.test(T))s='EMS';
@@ -535,7 +540,7 @@ function parse(text){
  const wl=T.match(/[A-Z][A-Z \-]{2,40}?\s+(?:TH|CN|US|JP)\s+\d{1,4}\s+([0-9]+[.,][0-9]+)\s/);
  if(wm)w=parseFloat(wm[1].replace(',','.'));else if(wl)w=parseFloat(wl[1].replace(',','.'));/* CN22 weight column is the weight of that line, not per piece */
  const trk=findTrk(T),ps=svcFromTrk(trk);if(ps)s=ps;
- return{trk,c,s,items,it:' '+items+' ',v,cur:cu,o,co,cat,hs:hm?hm[1]:'',w:w>0&&w<100?w:NaN,raw:String(text)};
+ return{trk,trks:findAllTrk(T),dests:[...dests],c,s,items,it:' '+items+' ',v,cur:cu,o,co,cat,hs:hm?hm[1]:'',w:w>0&&w<100?w:NaN,raw:String(text)};
 }
 /* ---------- samples (made-up parcels) ---------- */
 const SAMPLES=[
@@ -618,6 +623,7 @@ async function readLabel(f,img,say){
    if(deg===0)tick=tickFrom(canvasOf(img,1e5),(data.words||[]).map(x=>({t:x.text,...x.bbox})));
    if(sc>(p.sc||0))take(q,sc);if(q.c&&(q.trk||trk))break}}
  if(tick){p.cat=tick;p.catSeen=true}
+ if(trk)p.trks=[...new Set([trk,...(p.trks||[])])];
  p.src='photo';p.via='photo';p.fromBarcode=!!trk;return p}
 
 /* ---------- multi-parcel batch: shoot one after another, check the whole set, accept once ---------- */
