@@ -47,7 +47,8 @@ jobs:
           grep -n -A3 '<queries>' $M
           for d in android/app/src/main/res/mipmap-*; do
             for f in ic_launcher.png ic_launcher_round.png ic_launcher_foreground.png; do
-              [ -f "$d/$f" ] && cp icons/icon-512.png "$d/$f"
+              case $f in ic_launcher_round.png) src=icons/icon-round-512.png;; ic_launcher_foreground.png) src=icons/icon-maskable-512.png;; *) src=icons/icon-512.png;; esac
+              [ -f "$d/$f" ] && cp $src "$d/$f"
             done
           done
           rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml

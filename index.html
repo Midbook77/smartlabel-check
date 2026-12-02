@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SmartLabel Check</title>
 <link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
 <meta name="theme-color" content="#ffffff">
 <link rel="preload" href="fonts/noto-sans-thai-looped-thai-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link href="fonts/fonts.css" rel="stylesheet">
@@ -182,7 +183,10 @@ body.out .tabs,body.out .demo{display:none}
 <div class="app">
 <header class="bar">
 <div class="row">
-<div class="logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/><circle cx="18" cy="17" r="4" fill="#d71920" stroke="#fff"/><path d="M16.3 17l1.2 1.2 2.2-2.4"/></svg></div>
+<div class="logo" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 512 512" aria-hidden="true"><mask id="lpf"><rect x="0" y="0" width="512" height="512" fill="white"/><g fill="black"><circle cx="66.0" cy="66.0" r="13.7"/><circle cx="66.0" cy="446.0" r="13.7"/><circle cx="66.0" cy="66.0" r="13.7"/><circle cx="446.0" cy="66.0" r="13.7"/><circle cx="104.0" cy="66.0" r="13.7"/><circle cx="104.0" cy="446.0" r="13.7"/><circle cx="66.0" cy="104.0" r="13.7"/><circle cx="446.0" cy="104.0" r="13.7"/><circle cx="142.0" cy="66.0" r="13.7"/><circle cx="142.0" cy="446.0" r="13.7"/><circle cx="66.0" cy="142.0" r="13.7"/><circle cx="446.0" cy="142.0" r="13.7"/><circle cx="180.0" cy="66.0" r="13.7"/><circle cx="180.0" cy="446.0" r="13.7"/><circle cx="66.0" cy="180.0" r="13.7"/><circle cx="446.0" cy="180.0" r="13.7"/><circle cx="218.0" cy="66.0" r="13.7"/><circle cx="218.0" cy="446.0" r="13.7"/><circle cx="66.0" cy="218.0" r="13.7"/><circle cx="446.0" cy="218.0" r="13.7"/><circle cx="256.0" cy="66.0" r="13.7"/><circle cx="256.0" cy="446.0" r="13.7"/><circle cx="66.0" cy="256.0" r="13.7"/><circle cx="446.0" cy="256.0" r="13.7"/><circle cx="294.0" cy="66.0" r="13.7"/><circle cx="294.0" cy="446.0" r="13.7"/><circle cx="66.0" cy="294.0" r="13.7"/><circle cx="446.0" cy="294.0" r="13.7"/><circle cx="332.0" cy="66.0" r="13.7"/><circle cx="332.0" cy="446.0" r="13.7"/><circle cx="66.0" cy="332.0" r="13.7"/><circle cx="446.0" cy="332.0" r="13.7"/><circle cx="370.0" cy="66.0" r="13.7"/><circle cx="370.0" cy="446.0" r="13.7"/><circle cx="66.0" cy="370.0" r="13.7"/><circle cx="446.0" cy="370.0" r="13.7"/><circle cx="408.0" cy="66.0" r="13.7"/><circle cx="408.0" cy="446.0" r="13.7"/><circle cx="66.0" cy="408.0" r="13.7"/><circle cx="446.0" cy="408.0" r="13.7"/><circle cx="446.0" cy="66.0" r="13.7"/><circle cx="446.0" cy="446.0" r="13.7"/><circle cx="66.0" cy="446.0" r="13.7"/><circle cx="446.0" cy="446.0" r="13.7"/></g></mask>
+<g transform="rotate(-6 256 256)"><rect x="66.0" y="66.0" width="380" height="380" fill="#fff" mask="url(#lpf)"/>
+<rect x="105.9" y="105.9" width="300.2" height="300.2" rx="11.4" fill="#d71920"/>
+<circle cx="256" cy="256" r="99.1" fill="#fff"/><path d="M215.0 257.8 l29.2 29.2 l54.7 -56.5" fill="none" stroke="#d71920" stroke-width="23.7" stroke-linecap="round" stroke-linejoin="round"/></g></svg></div>
 <div><h1>SmartLabel <span>Check</span></h1><small id="who">ยังไม่ได้ตั้งชื่อที่ทำการ</small></div>
 <div class="pill" id="ver" title="เวอร์ชันแอป"><span class="dot"></span><span id="verT"></span></div>
 </div>
@@ -300,7 +304,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.8.0';
+const APP_VER='1.8.1';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
