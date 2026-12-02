@@ -9,7 +9,8 @@
   "dependencies": {
     "@capacitor/android": "8.6.3",
     "@capacitor/core": "8.6.3",
-    "@pantrist/capacitor-plugin-ml-kit-text-recognition": "8.1.1"
+    "@pantrist/capacitor-plugin-ml-kit-text-recognition": "8.1.1",
+    "@capacitor/camera": "8.2.7"
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.3"

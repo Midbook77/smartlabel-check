@@ -300,7 +300,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.7.6';
+const APP_VER='1.8.0';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -759,6 +759,26 @@ async function onPhoto(e){const f0=e.target.files&&e.target.files[0];if(!f0)retu
  }catch(err){if(my!==photoSeq)return;$('status').textContent='อ่านภาพไม่สำเร็จ กรอกข้อมูลเองได้ · '+lastPick;openSheet('กรอกข้อมูลจากรูป')}
  finally{if(my===photoSeq){$('vf').classList.remove('busy');drawPend();e.target.value=''}}}
 $('photo').addEventListener('change',onPhoto);$('gallery').addEventListener('change',onPhoto);
+/* Android app: take and pick photos through the Capacitor Camera plugin. Android itself opens the file, fixes rotation,
+   turns HEIF into JPEG and scales it to ≤2000 px, so no photo is unreadable or too big for the page.
+   On the website, or if the plugin is missing, the normal file buttons are used. */
+const CAMP=NATIVE&&CAP.isPluginAvailable&&CAP.isPluginAvailable('Camera');
+async function nativePick(camera,multi){
+ const opt={quality:90,targetWidth:2000,targetHeight:2000,correctOrientation:true,editable:'no'};
+ const r=camera?await CAP.nativePromise('Camera','takePhoto',{...opt,saveToGallery:false})
+  :await CAP.nativePromise('Camera','chooseFromGallery',{...opt,mediaType:0,allowMultipleSelection:!!multi,limit:multi?30:1});
+ const list=(r&&r.results)||(r?[r]:[]);
+ return Promise.all(list.filter(m=>m&&m.webPath).map(async(m,i)=>{const b=await (await fetch(m.webPath)).blob();return new File([b],'photo'+(i+1)+'.jpg',{type:b.type||'image/jpeg'})}))}
+let pickBypass=false;
+function useNativePick(labelFor,camera,multi,take){const lab=document.querySelector(`label[for="${labelFor}"]`);if(!lab||!CAMP)return;
+ lab.addEventListener('click',async e=>{if(pickBypass)return;e.preventDefault();e.stopPropagation();let files=[];
+  try{files=await nativePick(camera,multi)}catch(err){const m=String(err&&err.message||err);if(/cancel/i.test(m))return;
+   toast('เปิดกล้องในแอปไม่ได้ ใช้วิธีเดิมแทน');pickBypass=true;try{$(labelFor).click()}finally{pickBypass=false}return}
+  if(files.length)take(files)},true)}
+useNativePick('photo',true,false,fs=>onPhoto({target:{files:fs,value:''}}));
+useNativePick('gallery',false,false,fs=>onPhoto({target:{files:fs,value:''}}));
+useNativePick('bphoto',true,false,fs=>addBatchFiles(fs));
+useNativePick('bgallery',false,true,fs=>addBatchFiles(fs));
 if('serviceWorker' in navigator&&!NATIVE){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(err){}}
 
 /* ---------- online: rules and scan log in Supabase (no login needed) ---------- */
