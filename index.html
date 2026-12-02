@@ -300,7 +300,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.7.2';
+const APP_VER='1.7.3';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -371,7 +371,9 @@ function runRule(r,d){
  if(r.max_weight!=null&&d.w>+r.max_weight)p.push(`น้ำหนัก ${d.w} กก. เกิน ${r.max_weight} กก.`);
  if(r.require_category&&d.cat!==r.require_category)p.push('ประเภทไม่ใช่ '+(CATN[r.require_category]||r.require_category));
  if(r.require_value_gt0&&!(d.v>0))p.push('มูลค่าเป็น 0');
- if(r.require_origin&&d.o!==r.require_origin)p.push('origin ต้องเป็น '+r.require_origin);
+ /* origin: a reminder only (blue, nothing to tick), as the counter asked */
+ const oi=r.require_origin&&d.o!==r.require_origin?{lv:'info',id:r.id,memo:r.memo_id,t:(d.o?'origin บนจ่าหน้าเป็น '+d.o+': ':'ตรวจ origin บนจ่าหน้า: ')+'ต้องเป็น '+r.require_origin,r:reason}:null;
+ if(!p.length&&oi)return oi;
  if(!p.length){if(r.max_weight!=null&&!(d.w>0))return W('กรอกน้ำหนักเพื่อตรวจเพดาน '+r.max_weight+' กก.',reason,'data');return r.ok_text?O(r.ok_text):null}
  return out(r.title+': '+p.join(' · '))}
 
