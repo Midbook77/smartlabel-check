@@ -300,7 +300,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.7.4';
+const APP_VER='1.7.5';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -442,7 +442,7 @@ $('edit').addEventListener('click',()=>openSheet('แก้ข้อมูลพ
 let shot=null;
 function setShot(url){if(shot&&shot!==url&&!(batch&&batch.items.some(i=>i.url===shot)))URL.revokeObjectURL(shot);shot=url||null;drawShot()}
 /* if a photo cannot be shown, say so instead of a broken-picture icon */
-['resImg','shImg','zoomImg'].forEach(id=>$(id).addEventListener('error',()=>{if(!shot)return;$('resShot').hidden=$('shShot').hidden=$('shJump').hidden=true;$('zoom').classList.remove('on');toast('แสดงรูปนี้ไม่ได้ ลองถ่ายใหม่อีกครั้ง')}));
+['resImg','shImg','zoomImg'].forEach(id=>$(id).addEventListener('error',()=>{if(!shot)return;$('resShot').hidden=$('shShot').hidden=$('shJump').hidden=true;$('zoom').classList.remove('on');toast('แสดงรูปนี้ไม่ได้ ลองถ่ายใหม่อีกครั้ง · '+(lastPick||''))}));
 function drawShot(){$('resShot').hidden=$('shShot').hidden=$('shJump').hidden=!shot;if(shot){$('resImg').src=shot;$('shImg').src=shot}}
 function drawPend(){if(batch){$('pend').classList.add('on');$('pendTxt').innerHTML=`<b>ชุดหลายชิ้นยังไม่เสร็จ</b><br>${batch.items.length} ชิ้น`;$('resume').textContent='ดูรายการ';$('cancelCur').textContent='ยกเลิกทั้งชุด';return}
  $('resume').textContent='ดูผลต่อ';$('cancelCur').textContent='ยกเลิกชิ้นนี้';const on=!!cur;$('pend').classList.toggle('on',on);
@@ -617,7 +617,7 @@ function pickTrk(list){for(const x of list||[]){const t=String(x||'').replace(/\
 async function readBarcode(img){
  if('BarcodeDetector' in window){try{const r=await timeout(new BarcodeDetector({formats:['code_128']}).detect(img),4000,[]);const t=pickTrk(r.map(b=>b.rawValue));if(t)return t}catch(e){}}
  try{const Z=await timeout(loadZx(),8000,null);if(!Z)return '';
-  for(const max of [2000,1200]){const w=img.naturalWidth,h=img.naturalHeight,sc=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');
+  for(const max of [2000,1200]){const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,sc=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');
    c.width=Math.round(w*sc);c.height=Math.round(h*sc);const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,c.width,c.height);
    const r=await timeout(Z.readBarcodes(x.getImageData(0,0,c.width,c.height),{formats:['Code128'],tryHarder:true,tryRotate:true,tryInvert:false,maxNumberOfSymbols:4}),6000,[]);
    const t=pickTrk(r.filter(b=>b.isValid!==false).map(b=>b.text));if(t)return t}}catch(e){}
@@ -656,25 +656,20 @@ async function jpegInfo(f){try{const v=new DataView(await f.slice(0,262144).arra
   if(m>=0xC0&&m<=0xCF&&m!==0xC4&&m!==0xC8&&m!==0xCC){h=v.getUint16(p+5);w=v.getUint16(p+7);break}
   p+=2+len}
  if(!w||!h)return null;return o>=5&&o<=8?{w:h,h:w}:{w,h}}catch(e){return null}}
-/* camera photos are 12–50 MP. Decode straight to a 2000 px copy (the phone never holds the full picture in memory),
-   then use the small copy everywhere. If the phone cannot do that, keep the original file, as before. */
-async function small(f,max=2000){try{
-  const d=await jpegInfo(f);let bm=null;
-  if(d){const k=Math.min(1,max/Math.max(d.w,d.h));if(k===1&&f.size<2.5e6)return f;
-   bm=await createImageBitmap(f,{imageOrientation:'from-image',resizeWidth:Math.max(1,Math.round(d.w*k)),resizeHeight:Math.max(1,Math.round(d.h*k)),resizeQuality:'high'}).catch(()=>null)}
-  if(!bm){if(f.size<4e6){const b0=await createImageBitmap(f,{imageOrientation:'from-image'}).catch(()=>null);if(b0){const k=Math.min(1,max/Math.max(b0.width,b0.height));
-    bm=k<1?await createImageBitmap(b0,{resizeWidth:Math.round(b0.width*k),resizeHeight:Math.round(b0.height*k),resizeQuality:'high'}).catch(()=>null):null;if(bm)b0.close();else bm=b0}}}
-  if(!bm)return f;
+/* camera photos are 12–50 MP. For reading (barcode, ML Kit) decode straight to a ≤2000 px canvas, so the phone never holds
+   the full picture in memory. The photo shown on screen is the original file, as before v1.7 (re-encoded copies did not show on some phones). */
+async function procCanvas(f,max=2000){try{
+  const d=await jpegInfo(f);if(!d)return null;const k=Math.min(1,max/Math.max(d.w,d.h));
+  const bm=await createImageBitmap(f,{imageOrientation:'from-image',resizeWidth:Math.max(1,Math.round(d.w*k)),resizeHeight:Math.max(1,Math.round(d.h*k)),resizeQuality:'high'});
   const c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;c.getContext('2d').drawImage(bm,0,0);bm.close&&bm.close();
-  const b=await new Promise(ok=>{try{c.toBlob(ok,'image/jpeg',.9)}catch(e){ok(null)}});c.width=c.height=0;
-  return b&&b.size>1000?b:f}catch(e){return f}}
-function canvasOf(img,max){const w=img.naturalWidth,h=img.naturalHeight,sc=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*sc);c.height=Math.round(h*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.sc=sc;return c}
+  const px=c.getContext('2d').getImageData(c.width>>1,c.height>>1,1,1).data;if(!px[3])return null;return c}catch(e){return null}}
+function canvasOf(img,max){const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,sc=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*sc);c.height=Math.round(h*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.sc=sc;return c}
 const score=q=>(q.c?2:0)+(q.trk?2:0)+(q.items?1:0)+(q.v>0?1:0);
 /* read one label photo: barcode first, then text (ML Kit in the app, Tesseract on the web) */
-async function readLabel(f,img,say){
- await img.decode().catch(()=>{});
- let cv0=null,first=null;if(NATIVE){cv0=canvasOf(img,1600);first=mlkit(toB64(cv0),0).catch(()=>({text:'',words:[]}))}
- say('กำลังอ่านบาร์โค้ด…');const trk=await readBarcode(img);
+async function readLabel(f,img,say,pre){
+ await img.decode().catch(()=>{});const base=pre||img;
+ let cv0=null,first=null;if(NATIVE){cv0=canvasOf(base,1600);first=mlkit(toB64(cv0),0).catch(()=>({text:'',words:[]}))}
+ say('กำลังอ่านบาร์โค้ด…');const trk=await readBarcode(base);
  let p={trk,c:'',s:svcFromTrk(trk),items:'',it:'  ',v:NaN,cur:'USD',o:'',co:false,cat:'other',hs:'',raw:''},tick='';
  const take=(q,sc)=>{p={...q,trk:trk||q.trk,sc};if(trk&&svcFromTrk(trk))p.s=svcFromTrk(trk)};
  if(NATIVE){const cv=cv0,b64=toB64(cv);
@@ -708,8 +703,8 @@ function drawBatch(){if(!batch)return;const L=batch.items.map(bLevel),n=k=>L.fil
  $('bAccept').textContent=busy?'รออ่านให้ครบ…':pendingFix?`ยังเหลือ ${n('warn')+n('need')+n('stop')} ชิ้นที่ต้องจัดการ`:`รับฝากทั้งหมด ${acc} ชิ้น`+(rej?` · ปฏิเสธ ${rej}`:'');
  $('multiT').textContent=batch?`ชุดหลายชิ้น · ${batch.items.length} ชิ้น`:'รับฝากหลายชิ้น'}
 function addBatchFiles(files){[...files].forEach(f0=>{const it={id:++bSeq,url:'',state:'reading',p:null,done:new Set()};batch.items.push(it);
- bQueue=bQueue.then(async()=>{if(!batch||!batch.items.includes(it))return;const f=await small(f0);it.url=URL.createObjectURL(f);drawBatch();const img=new Image();img.src=it.url;
-  try{it.p=await readLabel(f,img,s=>{$('bstatus').textContent=`ชิ้นที่ ${batch.items.indexOf(it)+1}: ${s}`});it.state='ready'}catch(err){it.state='error'}
+ bQueue=bQueue.then(async()=>{if(!batch||!batch.items.includes(it))return;const f=f0;it.url=URL.createObjectURL(f);drawBatch();const pre=await procCanvas(f);const img=new Image();img.src=it.url;
+  try{it.p=await readLabel(f,img,s=>{$('bstatus').textContent=`ชิ้นที่ ${batch.items.indexOf(it)+1}: ${s}`},pre);it.state='ready'}catch(err){it.state='error'}
   $('bstatus').textContent='';drawBatch()})});drawBatch()}
 function openItem(id){const it=batch.items.find(i=>i.id===id);if(!it||it.state==='reading')return;bItem=it;
  cur=it.p;done.clear();OPEN.clear();it.done.forEach(x=>done.add(x));shot=it.url;drawShot();
@@ -737,13 +732,13 @@ $('blist').addEventListener('click',e=>{const o=e.target.closest('[data-open]'),
  if(o)openItem(+o.dataset.open);if(x){const i=batch.items.findIndex(t=>t.id===+x.dataset.del);if(i>=0){URL.revokeObjectURL(batch.items[i].url);batch.items.splice(i,1);drawBatch()}}});
 
 /* a second photo (or a cancel) while one is still being read wins: the older read is dropped when it finishes */
-let photoSeq=0;
-async function onPhoto(e){const f0=e.target.files&&e.target.files[0];if(!f0)return;const my=++photoSeq;$('status').textContent='กำลังเตรียมรูป…';
- const f=await small(f0);if(my!==photoSeq)return;const url=URL.createObjectURL(f);
+let photoSeq=0,lastPick='';
+async function onPhoto(e){const f0=e.target.files&&e.target.files[0];if(!f0)return;lastPick=(f0.type||'ไม่ทราบชนิด')+' '+Math.round(f0.size/1024)+' KB';const my=++photoSeq;$('status').textContent='กำลังเตรียมรูป…';
+ const f=f0,url=URL.createObjectURL(f),pre=await procCanvas(f);if(my!==photoSeq){URL.revokeObjectURL(url);return}
  const img=new Image();img.alt='ภาพจ่าหน้าที่ถ่าย';img.src=url;setVf(img);cur=null;done.clear();OPEN.clear();setShot(url);drawPend();
  $('vf').classList.add('busy');$('status').textContent='กำลังอ่านจ่าหน้า…';const t0=performance.now();
  try{
-  const p=await readLabel(f,img,s=>{if(my===photoSeq)$('status').textContent=s});const trk=p.fromBarcode?p.trk:'';
+  const p=await readLabel(f,img,s=>{if(my===photoSeq)$('status').textContent=s},pre);const trk=p.fromBarcode?p.trk:'';
   if(my!==photoSeq)return;
   cur=p;const sec=((performance.now()-t0)/1000).toFixed(1);
   $('status').textContent=(p.trk?'เลขพัสดุ '+p.trk+(trk?' (บาร์โค้ด)':' (จากข้อความ ตรวจเลขท้ายแล้ว)'):'อ่านเลขพัสดุไม่ได้')+` · ${sec} วินาที · ${NATIVE?'ML Kit':window.Tesseract?'Tesseract':'กรอกเอง'}`;
