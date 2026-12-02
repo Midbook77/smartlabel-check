@@ -294,7 +294,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="lib/tesseract.min.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.5.1';
+const APP_VER='1.5.2';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -314,7 +314,7 @@ const COUNTRIES=[['US','สหรัฐอเมริกา',['UNITED STATES','
 const NAME=Object.fromEntries(COUNTRIES.map(c=>[c[0],c[1]]));
 const SERVICES=[['EMS','EMS World'],['EPACKET','ePacket'],['EPACKET_ALLIN','ePacket all-in'],['EPACKET_DDP','ePacket DDP'],['AIR','พัสดุทางอากาศ'],['CP','Courier Post'],['CPP','Courier Post Plus'],['REG','ไปรษณีย์ภัณฑ์ลงทะเบียน'],['ORD','ไปรษณีย์ภัณฑ์ธรรมดา']];
 /* Service from the first letters of the tracking number (same for every destination). */
-const PREFIX={EE:'EMS',CP:'AIR',LX:'EPACKET',LA:'EPACKET_ALLIN',LI:'EPACKET_ALLIN',LE:'EPACKET_DDP'};
+const PREFIX={FC:'CPP',FD:'CPP',EE:'EMS',CP:'AIR',LX:'EPACKET',LA:'EPACKET_ALLIN',LI:'EPACKET_ALLIN',LE:'EPACKET_DDP'};
 function svcFromTrk(t){t=String(t||'').toUpperCase().replace(/\s/g,'');if(!/^[A-Z]{2}\d/.test(t))return '';return PREFIX[t.slice(0,2)]||(t[0]==='R'?'REG':t[0]==='U'?'ORD':'')}
 const SVC=Object.fromEntries(SERVICES);
 const KW={cpsc:['TOY','DOLL','FIGURE','BABY','DIAPER','KIDS','CHILD','INFANT','PLUSH'],fda:['FOOD','SNACK','MEDICINE','SUPPLEMENT','VITAMIN','TEA','SAUCE','CANDY','DRIED','HERB'],
