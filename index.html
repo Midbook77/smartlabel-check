@@ -300,7 +300,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.7.3';
+const APP_VER='1.7.4';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -441,6 +441,8 @@ $('edit').addEventListener('click',()=>openSheet('แก้ข้อมูลพ
 /* the photo of the parcel being checked stays until the parcel is finished or cancelled */
 let shot=null;
 function setShot(url){if(shot&&shot!==url&&!(batch&&batch.items.some(i=>i.url===shot)))URL.revokeObjectURL(shot);shot=url||null;drawShot()}
+/* if a photo cannot be shown, say so instead of a broken-picture icon */
+['resImg','shImg','zoomImg'].forEach(id=>$(id).addEventListener('error',()=>{if(!shot)return;$('resShot').hidden=$('shShot').hidden=$('shJump').hidden=true;$('zoom').classList.remove('on');toast('แสดงรูปนี้ไม่ได้ ลองถ่ายใหม่อีกครั้ง')}));
 function drawShot(){$('resShot').hidden=$('shShot').hidden=$('shJump').hidden=!shot;if(shot){$('resImg').src=shot;$('shImg').src=shot}}
 function drawPend(){if(batch){$('pend').classList.add('on');$('pendTxt').innerHTML=`<b>ชุดหลายชิ้นยังไม่เสร็จ</b><br>${batch.items.length} ชิ้น`;$('resume').textContent='ดูรายการ';$('cancelCur').textContent='ยกเลิกทั้งชุด';return}
  $('resume').textContent='ดูผลต่อ';$('cancelCur').textContent='ยกเลิกชิ้นนี้';const on=!!cur;$('pend').classList.toggle('on',on);
@@ -646,12 +648,26 @@ function tickFrom(canvas,words){if(!canvas||!words||!words.length)return '';
   const d=x.getImageData(bx,by,bw,bh).data;let sum=0;for(let i=0;i<d.length;i+=4)sum+=.3*d[i]+.59*d[i+1]+.11*d[i+2];got.push([k,sum/(d.length/4)])}
  if(got.length<3)return '';got.sort((a,b)=>a[1]-b[1]);return got[1][1]-got[0][1]>12?got[0][0]:''}
 /* camera photos are 12–50 MP: decode once, keep a 2000 px copy, and let the big one go (saves memory and time on 4 GB phones) */
-async function small(f,max=2000){try{let src,w,h;
-  try{src=await createImageBitmap(f,{imageOrientation:'from-image'})}catch(e){src=await new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);ok(im)};im.onerror=no;im.src=u})}
-  w=src.width||src.naturalWidth;h=src.height||src.naturalHeight;const k=Math.min(1,max/Math.max(w,h));
-  if(k===1&&f.size<2.5e6){src.close&&src.close();return f}
-  const c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(src,0,0,c.width,c.height);src.close&&src.close();
-  const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.9));c.width=c.height=0;return b||f}catch(e){return f}}
+/* JPEG size and EXIF orientation from the file header, without decoding the picture */
+async function jpegInfo(f){try{const v=new DataView(await f.slice(0,262144).arrayBuffer());if(v.getUint16(0)!==0xFFD8)return null;let p=2,o=1,w=0,h=0;
+ while(p+4<v.byteLength){if(v.getUint8(p)!==0xFF){p++;continue}const m=v.getUint8(p+1),len=v.getUint16(p+2);
+  if(m===0xE1&&v.getUint32(p+4)===0x45786966){const t=p+10,le=v.getUint16(t)===0x4949,g16=x=>v.getUint16(x,le),g32=x=>v.getUint32(x,le),ifd=t+g32(t+4),n=g16(ifd);
+   for(let k=0;k<n;k++){const e=ifd+2+k*12;if(g16(e)===0x0112){o=g16(e+8);break}}}
+  if(m>=0xC0&&m<=0xCF&&m!==0xC4&&m!==0xC8&&m!==0xCC){h=v.getUint16(p+5);w=v.getUint16(p+7);break}
+  p+=2+len}
+ if(!w||!h)return null;return o>=5&&o<=8?{w:h,h:w}:{w,h}}catch(e){return null}}
+/* camera photos are 12–50 MP. Decode straight to a 2000 px copy (the phone never holds the full picture in memory),
+   then use the small copy everywhere. If the phone cannot do that, keep the original file, as before. */
+async function small(f,max=2000){try{
+  const d=await jpegInfo(f);let bm=null;
+  if(d){const k=Math.min(1,max/Math.max(d.w,d.h));if(k===1&&f.size<2.5e6)return f;
+   bm=await createImageBitmap(f,{imageOrientation:'from-image',resizeWidth:Math.max(1,Math.round(d.w*k)),resizeHeight:Math.max(1,Math.round(d.h*k)),resizeQuality:'high'}).catch(()=>null)}
+  if(!bm){if(f.size<4e6){const b0=await createImageBitmap(f,{imageOrientation:'from-image'}).catch(()=>null);if(b0){const k=Math.min(1,max/Math.max(b0.width,b0.height));
+    bm=k<1?await createImageBitmap(b0,{resizeWidth:Math.round(b0.width*k),resizeHeight:Math.round(b0.height*k),resizeQuality:'high'}).catch(()=>null):null;if(bm)b0.close();else bm=b0}}}
+  if(!bm)return f;
+  const c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;c.getContext('2d').drawImage(bm,0,0);bm.close&&bm.close();
+  const b=await new Promise(ok=>{try{c.toBlob(ok,'image/jpeg',.9)}catch(e){ok(null)}});c.width=c.height=0;
+  return b&&b.size>1000?b:f}catch(e){return f}}
 function canvasOf(img,max){const w=img.naturalWidth,h=img.naturalHeight,sc=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*sc);c.height=Math.round(h*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.sc=sc;return c}
 const score=q=>(q.c?2:0)+(q.trk?2:0)+(q.items?1:0)+(q.v>0?1:0);
 /* read one label photo: barcode first, then text (ML Kit in the app, Tesseract on the web) */
@@ -723,7 +739,7 @@ $('blist').addEventListener('click',e=>{const o=e.target.closest('[data-open]'),
 /* a second photo (or a cancel) while one is still being read wins: the older read is dropped when it finishes */
 let photoSeq=0;
 async function onPhoto(e){const f0=e.target.files&&e.target.files[0];if(!f0)return;const my=++photoSeq;$('status').textContent='กำลังเตรียมรูป…';
- const f=await small(f0);e.target.value='';if(my!==photoSeq)return;const url=URL.createObjectURL(f);
+ const f=await small(f0);if(my!==photoSeq)return;const url=URL.createObjectURL(f);
  const img=new Image();img.alt='ภาพจ่าหน้าที่ถ่าย';img.src=url;setVf(img);cur=null;done.clear();OPEN.clear();setShot(url);drawPend();
  $('vf').classList.add('busy');$('status').textContent='กำลังอ่านจ่าหน้า…';const t0=performance.now();
  try{
@@ -734,7 +750,7 @@ async function onPhoto(e){const f0=e.target.files&&e.target.files[0];if(!f0)retu
   if(!NATIVE&&!window.Tesseract)openSheet((trk?'ได้เลขพัสดุจากบาร์โค้ดแล้ว ':'')+'กรอกข้อมูลที่เหลือจากรูป (เวอร์ชันติดตั้งจะอ่านข้อความให้)');
   else if(!p.c||!p.s)openSheet('ระบบอ่านไม่ครบ ตรวจและเติมข้อมูล เช่น บริการ');else{drawResult();go('result')}
  }catch(err){if(my!==photoSeq)return;$('status').textContent='อ่านภาพไม่สำเร็จ กรอกข้อมูลเองได้';openSheet('กรอกข้อมูลจากรูป')}
- finally{if(my===photoSeq){$('vf').classList.remove('busy');drawPend()}}}
+ finally{if(my===photoSeq){$('vf').classList.remove('busy');drawPend();e.target.value=''}}}
 $('photo').addEventListener('change',onPhoto);$('gallery').addEventListener('change',onPhoto);
 if('serviceWorker' in navigator&&!NATIVE){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(err){}}
 
