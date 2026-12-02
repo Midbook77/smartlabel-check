@@ -6,20 +6,20 @@
 <title>SmartLabel Check</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#ffffff">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/noto-sans-thai-looped-thai-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link href="fonts/fonts.css" rel="stylesheet">
 <style>
 /* VOICE: a working counter tool on a handheld: fast, plain, no decoration that slows the eye
    IDEA: an Android field app: app bar, viewfinder, result banner, to-do checklist, bottom tabs
    PICTURE: the scanner viewfinder with the parcel label in it, then a full-width verdict banner
-   COLOUR and TYPE: white app, postal red actions, blue secondary, airmail stripe; IBM Plex Sans Thai
+   COLOUR and TYPE: white app, postal red actions, blue secondary, airmail stripe; Noto Sans Thai Looped (fonts/)
    LAYOUT: one 480px app column (phone width); on a PC it sits centred like a device */
 :root{color-scheme:light;--red:#d71920;--red2:#b5121a;--blue:#1a3a8f;--ink:#1b2440;--soft:#5d6781;--line:#e1e5ee;--tint:#f4f6fa;
 --ok:#1e7b3c;--warn:#f2b705;--warnInk:#5a3d00;--stop:#c8161d;--air:repeating-linear-gradient(135deg,#d71920 0 10px,#fff 10px 16px,#1a3a8f 16px 26px,#fff 26px 32px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%}
-body{background:#e9edf4;color:var(--ink);font:16px/1.5 "IBM Plex Sans Thai",Tahoma,sans-serif;overflow-x:clip}
+body{background:#e9edf4;color:var(--ink);font:16px/1.5 "SLC Thai","Noto Sans Thai Looped",Tahoma,sans-serif;overflow-x:clip}
 .app{max-width:480px;margin:0 auto;min-height:100%;background:#fff;display:flex;flex-direction:column;box-shadow:0 0 40px rgba(26,58,143,.12);position:relative}
 .bar{position:sticky;top:0;z-index:5;background:#fff}
 .bar .row{display:flex;align-items:center;gap:10px;padding:10px 14px}
@@ -300,7 +300,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.7.0';
+const APP_VER='1.7.1';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -412,13 +412,14 @@ const OPEN=new Set();
 function more(x){const k=x.id||x.t;if(!x.r&&!MEMOS[x.memo])return '';return `<button class="more" type="button" data-more="${esc(k)}">${OPEN.has(k)?'ย่อ':'อ่านเพิ่มเติม'}</button><div class="mx" ${OPEN.has(k)?'':'hidden'}>${x.r?`<small>${esc(x.r)}</small>`:''}${memoLink(x.memo)}</div>`}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-more]');if(!b)return;e.preventDefault();const k=b.dataset.more,box=b.nextElementSibling,show=box.hidden;box.hidden=!show;show?OPEN.add(k):OPEN.delete(k);b.textContent=show?'ย่อ':(k==='parcel'?'ข้อมูลทั้งหมด':k==='okgrp'?'ดูรายการ':'อ่านเพิ่มเติม')});
 function drawResult(){
- const d=cur,{res,open,lv}=assess(d,done);
+ const d=cur,a0=assess(d,done),{res,open}=a0,noRules=!RULES.length,lv=noRules&&a0.lv==='ok'?'warn':a0.lv;
  const H={ok:['ส่งต่อได้','กดยืนยันรับฝากได้เลย'],warn:[`เหลือ ${open.length} รายการ`,'ทำให้ครบแล้วยืนยันรับฝาก'],stop:['หยุดก่อน','เปลี่ยนบริการ หรือปฏิเสธรับฝาก']}[lv];
+ if(noRules&&lv==='warn'&&!open.length)H[0]='ยังตรวจไม่ครบ',H[1]='รอโหลดตารางกฎก่อน';
  $('banner').className='banner b-'+lv;
  $('banner').innerHTML=`<h2>${H[0]}</h2><p>${H[1]}</p>`;
  $('parcel').innerHTML=`<div class="p1"><b>${esc(d.trk||'ไม่มีเลขพัสดุ')}</b><span><span class="cc">${esc(d.c||'?')}</span>${esc(NAME[d.c]||'—')} · ${esc(SVC[d.s]||'—')}</span></div><button class="more" type="button" data-more="parcel">${OPEN.has('parcel')?'ย่อ':'ข้อมูลทั้งหมด'}</button><div class="pgrid mx" ${OPEN.has('parcel')?'':'hidden'}><b>บริการ</b><span>${esc(SVC[d.s]||'—')}${d.s&&svcFromTrk(d.trk)===d.s?' <small style="color:var(--soft)">(จากเลขพัสดุ)</small>':''}</span><b>สิ่งของ</b><span>${esc(d.items||'—')}${d.hs?' · HS '+esc(d.hs):''}</span><b>มูลค่า</b><span>${isNaN(d.v)?'—':esc(d.v)+' '+esc(d.cur)} · origin ${esc(d.o||'—')}</span><b>น้ำหนัก</b><span>${d.w>0?esc(d.w)+' กก.':'—'}</span></div>`;
  const bad=res.filter(x=>x.lv==='stop'||x.lv==='warn'),good=res.filter(x=>x.lv==='ok'),info=res.filter(x=>x.lv==='info');
- $('todoHead').textContent=bad.length?'สิ่งที่ต้องทำก่อนรับฝาก':'ไม่มีรายการที่ต้องแก้';
+ $('todoHead').textContent=noRules?'สิ่งที่ต้องทำก่อนรับฝาก':bad.length?'สิ่งที่ต้องทำก่อนรับฝาก':'ไม่มีรายการที่ต้องแก้';
  $('todo').innerHTML=bad.map(x=>{
   if(x.lv==='stop')return `<li class="l-stop"><span class="ico i-stop">!</span><div><div class="t">${esc(x.t)}</div>${more(x)}<div class="acts"><button class="btn blue" data-a="edit">เปลี่ยนบริการ / แก้ข้อมูล</button><button class="btn" data-a="reject">ปฏิเสธรับฝาก</button></div></div></li>`;
   if(x.fix==='data')return `<li class="l-warn"><span class="ico" style="background:#c98a00">!</span><div><div class="t">${esc(x.t)}</div>${more(x)}<div class="acts"><button class="btn blue" data-a="edit">แก้ข้อมูล</button></div></div></li>`;
@@ -426,10 +427,11 @@ function drawResult(){
   return `<li class="${on?'done':'l-warn'}"><input type="checkbox" data-id="${x.id}" ${on?'checked':''} aria-label="ทำแล้ว: ${esc(x.t)}"><div><div class="t">${esc(x.t)}</div>${more(x)}</div></li>`}).join('')+
   info.map(x=>`<li class="l-info"><span class="ico" style="background:#2b6cd6">i</span><div><div class="t">${esc(x.t)}</div>${more(x)}</div></li>`).join('')+
   (good.length?`<li class="done okgrp"><span class="ico i-ok">✓</span><div><div class="t">ผ่าน ${good.length} ข้อ</div><button class="more" type="button" data-more="okgrp">${OPEN.has('okgrp')?'ย่อ':'ดูรายการ'}</button><ul class="mx" ${OPEN.has('okgrp')?'':'hidden'}>${good.map(x=>`<li>${esc(x.t)}${memoLink(x.memo)}</li>`).join('')}</ul></div></li>`:'')||
-  `<li class="done"><span class="ico i-ok">✓</span><div><div class="t">ไม่พบเงื่อนไขพิเศษสำหรับปลายทางและบริการนี้</div><small>ตรวจตามขั้นตอนปกติ</small></div></li>`;
- $('done').disabled=lv!=='ok';$('done').textContent=lv==='ok'?(bItem?'เรียบร้อย กลับรายการ':'ยืนยันรับฝาก'):lv==='stop'?'รับฝากไม่ได้':'ทำให้ครบก่อน';
+  (RULES.length?`<li class="done"><span class="ico i-ok">✓</span><div><div class="t">ไม่พบเงื่อนไขพิเศษสำหรับปลายทางและบริการนี้</div><small>ตรวจตามขั้นตอนปกติ</small></div></li>`:'');
+ if(!RULES.length)$('todo').insertAdjacentHTML('afterbegin',`<li class="l-warn"><span class="ico" style="background:#c98a00">!</span><div><div class="t">ยังไม่มีตารางกฎในเครื่องนี้: ผลนี้ยังไม่ครบ</div><small>ต่ออินเทอร์เน็ตแล้วรอสักครู่ ผลจะอัปเดตเอง · ระหว่างนี้ตรวจตามขั้นตอนปกติ</small></div></li>`);
+ $('done').disabled=lv!=='ok';$('done').textContent=noRules&&lv!=='stop'&&!open.length?'รอโหลดกฎ':lv==='ok'?(bItem?'เรียบร้อย กลับรายการ':'ยืนยันรับฝาก'):lv==='stop'?'รับฝากไม่ได้':'ทำให้ครบก่อน';
  $('back').lastChild.textContent=bItem?'กลับรายการชุดนี้':'กลับหน้าสแกน';
- if(!cur.firstLv){cur.firstLv=lv;cur.firstIds=res.filter(x=>x.lv==='stop'||x.lv==='warn'||x.lv==='info').map(x=>x.id)}
+ if(!cur.firstLv&&!noRules){cur.firstLv=lv;cur.firstIds=res.filter(x=>x.lv==='stop'||x.lv==='warn'||x.lv==='info').map(x=>x.id)}
 }
 $('todo').addEventListener('change',e=>{const id=e.target.dataset.id;if(!id)return;e.target.checked?done.add(id):done.delete(id);drawResult()});
 $('todo').addEventListener('click',e=>{const a=e.target.dataset&&e.target.dataset.a;if(a==='edit')openSheet('แก้ข้อมูล หรือเปลี่ยนบริการ');if(a==='reject')finish('stop')});
@@ -740,12 +742,16 @@ $('saveOffice').addEventListener('click',()=>{office=$('office').value.trim().sl
 function useSaved(msg){try{RULES=JSON.parse(localStorage.getItem('slc_rules')||'[]')}catch(e){RULES=[]}
  $('ver').querySelector('.dot').style.background='#c98a00';$('ver').title='เวอร์ชัน '+APP_VER+' · '+(RULES.length?'ใช้กฎที่บันทึกไว้ในเครื่อง':'ยังไม่มีกฎ');toast(msg)}
 async function loadRules(){
+ /* use the rules saved on this phone straight away; the network copy replaces them when it arrives (slow or no signal at the counter) */
+ try{RULES=JSON.parse(localStorage.getItem('slc_rules')||'[]');MEMOS=Object.fromEntries(JSON.parse(localStorage.getItem('slc_memos')||'[]').map(m=>[m.id,m]))}catch(e){}
+ if(RULES.length)drawRules();
  if(!sb){useSaved('เชื่อมต่อระบบไม่ได้ ใช้กฎที่บันทึกไว้ในเครื่อง');drawRules();return}
  const [{data,error},mres]=await Promise.all([sb.from('rules').select('*').eq('active',true).order('sort').order('id'),sb.from('memos').select('*')]);
  if(mres&&mres.data){MEMOS=Object.fromEntries(mres.data.map(m=>[m.id,m]));try{localStorage.setItem('slc_memos',JSON.stringify(mres.data))}catch(e){}}
  else{try{MEMOS=Object.fromEntries(JSON.parse(localStorage.getItem('slc_memos')||'[]').map(m=>[m.id,m]))}catch(e){}}
  if(error||!data)useSaved('โหลดกฎล่าสุดไม่ได้ ใช้กฎที่บันทึกไว้ในเครื่อง');
  else{RULES=data;try{localStorage.setItem('slc_rules',JSON.stringify(data))}catch(e){}
+  if(cur&&$('s-result').classList.contains('on'))drawResult();
   const last=data.reduce((m,r)=>r.updated_at>m?r.updated_at:m,'');
   $('ver').querySelector('.dot').style.background='';$('ver').title=`เวอร์ชัน ${APP_VER} · กฎ ${data.length} ข้อ`;$('rulesHead').textContent=`ตารางกฎ ${data.length} ข้อ · อัปเดต ${thDate(last)} · ผู้ดูแล: ฝ่ายบริการธุรกิจระหว่างประเทศ`}
  drawRules()}
