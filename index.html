@@ -300,7 +300,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.7.5';
+const APP_VER='1.7.6';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -666,8 +666,19 @@ async function procCanvas(f,max=2000){try{
 function canvasOf(img,max){const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,sc=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*sc);c.height=Math.round(h*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.sc=sc;return c}
 const score=q=>(q.c?2:0)+(q.trk?2:0)+(q.items?1:0)+(q.v>0?1:0);
 /* read one label photo: barcode first, then text (ML Kit in the app, Tesseract on the web) */
+/* what the file really is (the type Android reports comes from the file name only) */
+async function sniff(f){try{const b=new Uint8Array(await f.slice(0,16).arrayBuffer()),a=String.fromCharCode(...b);
+ if(b[0]===0xFF&&b[1]===0xD8)return 'JPEG';if(a.startsWith('\x89PNG'))return 'PNG';if(a.startsWith('RIFF')&&a.slice(8,12)==='WEBP')return 'WEBP';
+ if(a.slice(4,8)==='ftyp')return 'HEIF/'+a.slice(8,12).trim();if(a.startsWith('GIF'))return 'GIF';return 'ไม่รู้จัก '+[...b.slice(0,4)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return 'อ่านไฟล์ไม่ได้'}}
+const fileB64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>no(r.error);r.readAsDataURL(f)});
 async function readLabel(f,img,say,pre){
- await img.decode().catch(()=>{});const base=pre||img;
+ await img.decode().catch(()=>{});
+ /* the page cannot open this picture (e.g. a HEIF photo): in the app, hand the file itself to ML Kit, which reads more formats */
+ if(!pre&&!img.naturalWidth){if(!NATIVE)throw new Error('decode');say('กำลังอ่านข้อความ (ไฟล์ '+(await sniff(f))+')…');
+  const b64=await fileB64(f);let p=null;
+  for(const deg of [0,90,270]){const r=await mlkit(b64,deg).catch(()=>({text:''})),q=parse(r.text),sc=score(q);if(sc>((p&&p.sc)||0))p={...q,sc};if(q.c&&q.trk)break}
+  if(!p)throw new Error('decode');p.src='photo';p.via='photo';p.fromBarcode=false;p.noPic=true;return p}
+ const base=pre||img;
  let cv0=null,first=null;if(NATIVE){cv0=canvasOf(base,1600);first=mlkit(toB64(cv0),0).catch(()=>({text:'',words:[]}))}
  say('กำลังอ่านบาร์โค้ด…');const trk=await readBarcode(base);
  let p={trk,c:'',s:svcFromTrk(trk),items:'',it:'  ',v:NaN,cur:'USD',o:'',co:false,cat:'other',hs:'',raw:''},tick='';
@@ -733,7 +744,8 @@ $('blist').addEventListener('click',e=>{const o=e.target.closest('[data-open]'),
 
 /* a second photo (or a cancel) while one is still being read wins: the older read is dropped when it finishes */
 let photoSeq=0,lastPick='';
-async function onPhoto(e){const f0=e.target.files&&e.target.files[0];if(!f0)return;lastPick=(f0.type||'ไม่ทราบชนิด')+' '+Math.round(f0.size/1024)+' KB';const my=++photoSeq;$('status').textContent='กำลังเตรียมรูป…';
+async function notePick(f){lastPick=(await sniff(f))+' · '+(f.type||'?')+' · '+Math.round(f.size/1024)+' KB'}
+async function onPhoto(e){const f0=e.target.files&&e.target.files[0];if(!f0)return;notePick(f0);const my=++photoSeq;$('status').textContent='กำลังเตรียมรูป…';
  const f=f0,url=URL.createObjectURL(f),pre=await procCanvas(f);if(my!==photoSeq){URL.revokeObjectURL(url);return}
  const img=new Image();img.alt='ภาพจ่าหน้าที่ถ่าย';img.src=url;setVf(img);cur=null;done.clear();OPEN.clear();setShot(url);drawPend();
  $('vf').classList.add('busy');$('status').textContent='กำลังอ่านจ่าหน้า…';const t0=performance.now();
@@ -744,7 +756,7 @@ async function onPhoto(e){const f0=e.target.files&&e.target.files[0];if(!f0)retu
   $('status').textContent=(p.trk?'เลขพัสดุ '+p.trk+(trk?' (บาร์โค้ด)':' (จากข้อความ ตรวจเลขท้ายแล้ว)'):'อ่านเลขพัสดุไม่ได้')+` · ${sec} วินาที · ${NATIVE?'ML Kit':window.Tesseract?'Tesseract':'กรอกเอง'}`;
   if(!NATIVE&&!window.Tesseract)openSheet((trk?'ได้เลขพัสดุจากบาร์โค้ดแล้ว ':'')+'กรอกข้อมูลที่เหลือจากรูป (เวอร์ชันติดตั้งจะอ่านข้อความให้)');
   else if(!p.c||!p.s)openSheet('ระบบอ่านไม่ครบ ตรวจและเติมข้อมูล เช่น บริการ');else{drawResult();go('result')}
- }catch(err){if(my!==photoSeq)return;$('status').textContent='อ่านภาพไม่สำเร็จ กรอกข้อมูลเองได้';openSheet('กรอกข้อมูลจากรูป')}
+ }catch(err){if(my!==photoSeq)return;$('status').textContent='อ่านภาพไม่สำเร็จ กรอกข้อมูลเองได้ · '+lastPick;openSheet('กรอกข้อมูลจากรูป')}
  finally{if(my===photoSeq){$('vf').classList.remove('busy');drawPend();e.target.value=''}}}
 $('photo').addEventListener('change',onPhoto);$('gallery').addEventListener('change',onPhoto);
 if('serviceWorker' in navigator&&!NATIVE){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(err){}}
