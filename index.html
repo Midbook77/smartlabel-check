@@ -300,7 +300,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.7.1';
+const APP_VER='1.7.2';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -443,7 +443,7 @@ function drawShot(){$('resShot').hidden=$('shShot').hidden=$('shJump').hidden=!s
 function drawPend(){if(batch){$('pend').classList.add('on');$('pendTxt').innerHTML=`<b>ชุดหลายชิ้นยังไม่เสร็จ</b><br>${batch.items.length} ชิ้น`;$('resume').textContent='ดูรายการ';$('cancelCur').textContent='ยกเลิกทั้งชุด';return}
  $('resume').textContent='ดูผลต่อ';$('cancelCur').textContent='ยกเลิกชิ้นนี้';const on=!!cur;$('pend').classList.toggle('on',on);
  if(on)$('pendTxt').innerHTML=`<b>ชิ้นนี้ยังตรวจไม่เสร็จ</b><br>${esc(cur.trk||'ไม่มีเลขพัสดุ')}${cur.c?' · '+esc(NAME[cur.c]||cur.c):''}`}
-function clearCur(){cur=null;done.clear();OPEN.clear();setShot(null);resetVf();drawPend()}
+function clearCur(){photoSeq++;$('vf').classList.remove('busy');cur=null;done.clear();OPEN.clear();setShot(null);resetVf();drawPend()}
 $('back').addEventListener('click',()=>{if(bItem){leaveItem();return}go('scan');drawPend()});
 $('resume').addEventListener('click',()=>{if(batch){go('batch');return}if(cur){drawResult();go('result')}});
 $('cancelCur').addEventListener('click',()=>{if(batch){cancelBatch();return}clearCur();toast('ยกเลิกชิ้นนี้แล้ว สแกนชิ้นใหม่ได้เลย')});
@@ -562,11 +562,12 @@ function parse(text){
  if(m1){v=parseFloat(m1[1].replace(',','.'));if(m1[2])cu=m1[2]}else if(m2){cu=m2[1]==='$'?'USD':m2[1]==='€'?'EUR':m2[1];v=parseFloat(m2[2].replace(',','.'))}
  let items='',o='';
  let line=T.match(/([A-Z][A-Z \-]{2,40}?)\s+(TH|CN|US|JP)\s+[0-9OI]/);
- const im=T.match(/(?:DESCRIPTION|CONTENTS?)[^A-Z]{0,4}([A-Z0-9 ,\-]{2,60}?)(?= QTY| VALUE| WEIGHT| HS| ORIGIN| CATEGORY|$)/);
+ const im=T.match(/(?:DESCRIPTION|CONTENTS?)[^A-Z]{0,4}([A-Z0-9 ,\-]{2,60}?)(?= QTY| QUANTITY| VALUE| WEIGHT| HS| ORIGIN| COUNTRY| CATEGORY| TOTAL|$)/);
  const okCode=x=>x==='TH'||codes.has(x);
  if(line&&/\b(ORIGIN|COUNTRY|GOODS)\b/.test(line[1]))line=null;
  if(line){items=line[1].replace(/^.*\bCONTENTS?\b\s*/,'').replace(/^.*\b(GIFT|MERCHANDISE|OTHER|DOCUMENTS|SAMPLE)\b\s*/,'').trim();o=line[2]}else if(im)items=im[1].trim();
  if(!o)for(const m of T.matchAll(/ORIGIN(?: OF GOODS?)?[^A-Z]{0,6}([A-Z]{2})\b/g))if(okCode(m[1])){o=m[1];break}
+ if(!o&&/ORIGIN(?: OF GOODS?)?[^A-Z]{0,6}THAILAND\b/.test(T))o='TH';
  const hm=T.match(/(?:USD|EUR|THB)\s+(\d{6,10})\b/)||T.match(/HS[^0-9]{0,12}(\d{6,10})/);
  const toPart=T.slice(Math.max(T.lastIndexOf(' TO'),0));
  const co=/\b(CO\.?,? ?LTD|COMPANY|CORP|INC\.?|LLC|GMBH|SARL|LIMITED|SHOP|STORE)\b/.test(toPart);
@@ -588,7 +589,7 @@ $('samples').innerHTML=SAMPLES.map((s,i)=>`<button class="chip" data-i="${i}">${
 const vfInner=()=>$('vf').querySelector('#vfIn, img, .mini');
 function setVf(node){const old=vfInner();if(old)old.replaceWith(node)}
 function resetVf(){const d=document.createElement('div');d.className='hint';d.id='vfIn';d.innerHTML='ถ่ายทีละใบ ให้บาร์โค้ดและข้อความอยู่ในกรอบ<br><small style="opacity:.8">ตั้งให้ตรง · ระวังแสงสะท้อนจากเทป</small>';setVf(d);$('status').textContent=''}
-$('samples').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const s=SAMPLES[+b.dataset.i];cur=null;done.clear();OPEN.clear();setShot(null);drawPend();
+$('samples').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const s=SAMPLES[+b.dataset.i];photoSeq++;cur=null;done.clear();OPEN.clear();setShot(null);drawPend();
  const m=document.createElement('div');m.className='mini';m.innerHTML=s.rows.map(r=>`<div><b>${esc(r[0])}</b>${esc(r[1])}</div>`).join('');setVf(m);
  $('vf').classList.add('busy');$('status').textContent='กำลังอ่านจ่าหน้า…';
  setTimeout(()=>{$('vf').classList.remove('busy');cur=parse(s.rows.map(r=>r[0]+' '+r[1]).join('\n'));if(s.dp)cur.src='photo';cur.via='sample';done.clear();
@@ -717,18 +718,21 @@ $('bgallery').addEventListener('change',e=>{if(e.target.files.length)addBatchFil
 $('blist').addEventListener('click',e=>{const o=e.target.closest('[data-open]'),x=e.target.closest('[data-del]');
  if(o)openItem(+o.dataset.open);if(x){const i=batch.items.findIndex(t=>t.id===+x.dataset.del);if(i>=0){URL.revokeObjectURL(batch.items[i].url);batch.items.splice(i,1);drawBatch()}}});
 
-async function onPhoto(e){const f0=e.target.files&&e.target.files[0];if(!f0)return;$('status').textContent='กำลังเตรียมรูป…';
- const f=await small(f0),url=URL.createObjectURL(f);
+/* a second photo (or a cancel) while one is still being read wins: the older read is dropped when it finishes */
+let photoSeq=0;
+async function onPhoto(e){const f0=e.target.files&&e.target.files[0];if(!f0)return;const my=++photoSeq;$('status').textContent='กำลังเตรียมรูป…';
+ const f=await small(f0);e.target.value='';if(my!==photoSeq)return;const url=URL.createObjectURL(f);
  const img=new Image();img.alt='ภาพจ่าหน้าที่ถ่าย';img.src=url;setVf(img);cur=null;done.clear();OPEN.clear();setShot(url);drawPend();
  $('vf').classList.add('busy');$('status').textContent='กำลังอ่านจ่าหน้า…';const t0=performance.now();
  try{
-  const p=await readLabel(f,img,s=>{$('status').textContent=s});const trk=p.fromBarcode?p.trk:'';
+  const p=await readLabel(f,img,s=>{if(my===photoSeq)$('status').textContent=s});const trk=p.fromBarcode?p.trk:'';
+  if(my!==photoSeq)return;
   cur=p;const sec=((performance.now()-t0)/1000).toFixed(1);
   $('status').textContent=(p.trk?'เลขพัสดุ '+p.trk+(trk?' (บาร์โค้ด)':' (จากข้อความ ตรวจเลขท้ายแล้ว)'):'อ่านเลขพัสดุไม่ได้')+` · ${sec} วินาที · ${NATIVE?'ML Kit':window.Tesseract?'Tesseract':'กรอกเอง'}`;
   if(!NATIVE&&!window.Tesseract)openSheet((trk?'ได้เลขพัสดุจากบาร์โค้ดแล้ว ':'')+'กรอกข้อมูลที่เหลือจากรูป (เวอร์ชันติดตั้งจะอ่านข้อความให้)');
   else if(!p.c||!p.s)openSheet('ระบบอ่านไม่ครบ ตรวจและเติมข้อมูล เช่น บริการ');else{drawResult();go('result')}
- }catch(err){$('status').textContent='อ่านภาพไม่สำเร็จ กรอกข้อมูลเองได้';openSheet('กรอกข้อมูลจากรูป')}
- finally{$('vf').classList.remove('busy');e.target.value='';drawPend()}}
+ }catch(err){if(my!==photoSeq)return;$('status').textContent='อ่านภาพไม่สำเร็จ กรอกข้อมูลเองได้';openSheet('กรอกข้อมูลจากรูป')}
+ finally{if(my===photoSeq){$('vf').classList.remove('busy');drawPend()}}}
 $('photo').addEventListener('change',onPhoto);$('gallery').addEventListener('change',onPhoto);
 if('serviceWorker' in navigator&&!NATIVE){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(err){}}
 
