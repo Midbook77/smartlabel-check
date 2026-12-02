@@ -294,7 +294,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="lib/tesseract.min.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.5.3';
+const APP_VER='1.6.0';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -311,6 +311,11 @@ const COUNTRIES=[['US','สหรัฐอเมริกา',['UNITED STATES','
 ['BG','บัลแกเรีย',['BULGARIA']],['HR','โครเอเชีย',['CROATIA']],['SK','สโลวาเกีย',['SLOVAKIA']],['SI','สโลวีเนีย',['SLOVENIA']],['LT','ลิทัวเนีย',['LITHUANIA']],
 ['LV','ลัตเวีย',['LATVIA']],['EE','เอสโตเนีย',['ESTONIA']],['LU','ลักเซมเบิร์ก',['LUXEMBOURG']],['MT','มอลตา',['MALTA']],['CY','ไซปรัส',['CYPRUS']],
 ['SG','สิงคโปร์',['SINGAPORE']],['CN','จีน',['CHINA']],['KR','เกาหลีใต้',['KOREA']],['CA','แคนาดา',['CANADA']]];
+/* Destinations from D-Post Inter (dpostinter.thailandpost.com, Dec 2569): codes follow D-Post, not ISO (e.g. HI, AK, UM, WK, GZ, CP=Canary). Names only for the US group, so free text does not match by accident. */
+const COUNTRIES_DPOST=[['AS','American Samoa (สหรัฐฯ)',['AMERICAN SAMOA']],['GU','Guam (สหรัฐฯ)',['GUAM']],['MP','Northern Mariana Is. (สหรัฐฯ)',['SAIPAN','NORTHERN MARIANA']],['MH','Marshall Is. (สหรัฐฯ)',['MARSHALL ISLANDS']],['FM','Micronesia (สหรัฐฯ)',['MICRONESIA']],['PW','Palau (สหรัฐฯ)',['PALAU']],['PR','Puerto Rico (สหรัฐฯ)',['PUERTO RICO']],['AK','US-Alaska (สหรัฐฯ)',['ALASKA']],['GZ','US-Guantanamo Bay (สหรัฐฯ)',['GUANTANAMO']],['HI','US-Hawaii (สหรัฐฯ)',['HAWAII']],['UM','US-Military APO/FPO (สหรัฐฯ)',[]],['VI','US-Virgin Islands (สหรัฐฯ)',['VIRGIN ISLANDS (U.S']],['WK','US-Wake Island (สหรัฐฯ)',['WAKE ISLAND']],['AF','Afghanistan',[]],['AL','Albania',[]],['DZ','Algeria',[]],['AD','Andorra',[]],['AO','Angola',[]],['AI','Anguilla',[]],['AG','Antigua & Barbuda',[]],['AR','Argentina',[]],['AM','Armenia',[]],['AW','Aruba',[]],['AX','Ascension',[]],['AQ','Australia Antarctica',[]],['AZ','Azerbaijan',[]],['AC','Azores',[]],['BS','Bahamas',[]],['BH','Bahrain',[]],['BD','Bangladesh',[]],['BB','Barbados',[]],['BY','Belarus',[]],['BZ','Belize',[]],['BJ','Benin',[]],['BM','Bermuda',[]],['BT','Bhutan',[]],['BO','Bolivia',[]],['BQ','Bonaire',[]],['BA','Bosnia & Herzagovina',[]],['BW','Botswana',[]],['BR','Brazil',[]],['IO','British Indian ocean',[]],['VG','British Virgin Islands',[]],['BN','Brunei Darussalam',[]],['BF','Burkina Faso',[]],['BI','Burundi',[]],['KH','Cambodia',[]],['CM','Cameroon',[]],['CP','Canary Islands',[]],['CV','Cape Verde',[]],['CE','Caroline Is.',[]],['KY','Cayman Islands',[]],['CF','Central Africa Republic',[]],['TD','Chad',[]],['CL','Chile',[]],['CX','Christmast Is.',[]],['CC','Cocos Is ; Keeling Is. West Is.',[]],['CO','Colombia',[]],['KM','Comoros',[]],['CG','Congo Rep.',[]],['CK','Cook Is.',[]],['CR','Costa Rica',[]],['CI','Cote d\'Ivoire',[]],['CU','Cuba',[]],['CW','Curacao',[]],['DJ','Dijibouti',[]],['DM','Dominica',[]],['DO','Dominican Republic',[]],['EC','Ecuador',[]],['EG','Egypt',[]],['SV','El Salvador',[]],['GQ','Equatorial Guinea',[]],['ER','Eritrea',[]],['ET','Ethiopia',[]],['FK','Falkland Islands',[]],['FO','Faroe Islands',[]],['FJ','Fiji Is.',[]],['TF','French Antarctic',[]],['GF','French Guiana',[]],['PF','French Polynesia',[]],['GA','Gabon',[]],['GM','Gambia',[]],['GE','Georgia',[]],['GH','Ghana',[]],['GI','Gibraltar',[]],['GL','Greenland',[]],['GD','Grenada',[]],['GP','Guadeloupe',[]],['GT','Guatemala',[]],['GN','Guinea',[]],['GW','Guinea Bissau',[]],['GY','Guyana',[]],['HT','Haiti',[]],['HN','Honduras',[]],['HK','Hong Kong',[]],['IS','Iceland',[]],['IN','India',[]],['ID','Indonesia',[]],['IR','Iran (Islamic Rep.)',[]],['IQ','Iraq',[]],['IM','Isle of Man',[]],['IL','Israel',[]],['JM','Jamaica',[]],['JE','Jersey',[]],['JO','Jordan',[]],['KZ','Kazakhstan',[]],['KE','Kenya',[]],['KI','Kiribati',[]],['KT','Kiribati',[]],['KW','Kuwait',[]],['KG','Kyrgyzstan',[]],['LA','Laos',[]],['LB','Lebanon',[]],['LS','Lesotho',[]],['LR','Liberia',[]],['LI','Liechtenstein',[]],['MO','Macao',[]],['MK','Macedonia',[]],['MG','Madagascar',[]],['MI','Madeira Island',[]],['MW','Malawi',[]],['MY','Malaysia',[]],['MV','Maldives',[]],['ML','Mali',[]],['MQ','Martinique',[]],['MR','Mauritania',[]],['MU','Mauritius',[]],['YT','Mayotte',[]],['MX','Mexico',[]],['MD','Moldova',[]],['MC','Monaco',[]],['MN','Mongolia',[]],['ME','Montenegro',[]],['MS','Montserrat',[]],['MA','Morocco',[]],['MZ','Mozambique',[]],['MM','Myanmar',[]],['NA','Namibia',[]],['NR','Nauru',[]],['NP','Nepal',[]],['AN','Netherlands Antilles',[]],['NC','New Caledonia',[]],['NZ','New Zealand',[]],['NI','Nicaragua',[]],['NE','Niger',[]],['NG','Nigeria',[]],['NU','Niue Is.',[]],['NF','Norfolk Is.',[]],['NO','Norway',[]],['OM','Oman',[]],['PK','Pakistan',[]],['PA','Panama',[]],['PG','Papua New Guinea',[]],['PY','Paraguay',[]],['PE','Peru',[]],['PH','Philippines',[]],['PN','Pitcairn Is.',[]],['QA','Qatar',[]],['RE','Reunion',[]],['RU','Russia',[]],['RW','Rwanda',[]],['SH','Saint Helena',[]],['KN','Saint Kitts & Nevis',[]],['LC','Saint Lucia',[]],['PM','Saint Pierre & Miquelon',[]],['VC','Saint Vincent & the Grenadines',[]],['SM','San Marino',[]],['ST','Sao Tome & Principe',[]],['SA','Saudi Arabia',[]],['SN','Senegal',[]],['RS','Serbia',[]],['SC','Seychelles',[]],['SL','Sierra Leone',[]],['SB','Solomon Is.',[]],['SO','Somalia',[]],['ZA','South Africa',[]],['LK','Sri Lanka',[]],['SD','Sudan',[]],['SR','Suriname',[]],['SZ','Swaziland',[]],['SY','Syria (Arab Rep.)',[]],['TW','Taiwan',[]],['TJ','Tajikistan',[]],['TZ','Tanzania',[]],['TL','Timor Leste (East',[]],['TG','Togo',[]],['TK','Tokelau Is.',[]],['TO','Tonga',[]],['TT','Trinidad & Tobago',[]],['TI','Tristan da Cunha',[]],['TN','Tunisia',[]],['TR','Turkiye (Turkey)',[]],['TM','Turkmenisten',[]],['TV','Tuvalu',[]],['UG','Uganda',[]],['UA','Ukraine',[]],['AE','United Arab Emirates',[]],['UY','Uruguay',[]],['UZ','Uzbekistan',[]],['VU','Vanuatu',[]],['VA','Vatican City State',[]],['VE','Venezuela',[]],['VN','Vietnam',[]],['WF','Wallis and Futuna Is.',[]],['WS','Western Samoa',[]],['ZR','Zaire',[]],['ZM','Zambia',[]],['ZW','Zimbabwe',[]]];
+COUNTRIES.push(...COUNTRIES_DPOST);
+/* 13 US destinations that D-Post Inter lists separately + military: they get every US rule */
+const USF=['US','AK','HI','AS','GU','MP','PR','VI','UM','WK','GZ','FM','MH','PW'];
 const NAME=Object.fromEntries(COUNTRIES.map(c=>[c[0],c[1]]));
 const SERVICES=[['EMS','EMS World'],['EPACKET','ePacket'],['EPACKET_ALLIN','ePacket all-in'],['EPACKET_DDP','ePacket DDP'],['AIR','พัสดุทางอากาศ'],['CP','Courier Post'],['CPP','Courier Post Plus'],['REG','ไปรษณีย์ภัณฑ์ลงทะเบียน'],['ORD','ไปรษณีย์ภัณฑ์ธรรมดา']];
 /* Service from the first letters of the tracking number (same for every destination). */
@@ -328,13 +333,15 @@ const squash=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const W=(t,r,fix)=>({lv:'warn',t,r,fix}),S=(t,r)=>({lv:'stop',t,r}),O=(t,r)=>({lv:'ok',t,r});
 const CATN={gift:'Gift',merch:'Merchandise',doc:'Documents',sample:'Sample',other:'Other'};
 const expand=l=>(l||[]).flatMap(x=>x==='EU'?EU:[x]);
+/* a rule for 'US' also covers Hawaii, Alaska, Guam, Puerto Rico, APO/FPO… as D-Post Inter codes them */
+const inC=(l,c)=>{const e=expand(l);return e.includes(c)||(USF.includes(c)&&e.includes('US'))};
 /* Rules come from the database (table public.rules). Each row is read the same way:
    where it applies (countries, services, keywords), then optional field checks. */
 let RULES=[];
 function runRule(r,d){
  const L=x=>x||[];
- if(L(r.countries).length&&!expand(r.countries).includes(d.c))return null;
- if(expand(r.exclude_countries).includes(d.c))return null;
+ if(L(r.countries).length&&!inC(r.countries,d.c))return null;
+ if(inC(r.exclude_countries,d.c))return null;
  if(L(r.services).length&&!r.services.includes(d.s))return null;
  if(L(r.categories).length&&!r.categories.includes(d.cat))return null;
  let kw=[];
@@ -382,8 +389,10 @@ function assess(d,doneSet){const res=evalp(d);
  if(d.src==='photo'&&/D\s?-?\s?POST/.test(String(d.raw||'').toUpperCase())){const i=res.findIndex(x=>x.id==='R24');if(i>=0)res.splice(i,1)}
  /* checks from the 4PL return lists (Oct–Nov 2569) that need the tracking prefix or the raw label text */
  {const R=' '+String(d.raw||'').toUpperCase().replace(/\s+/g,' ')+' ',trk=String(d.trk||'').toUpperCase(),ep=/^EPACKET/.test(d.s||''),add=o=>{const at=res.findIndex(x=>x.lv!=='stop');res.splice(o.lv==='stop'?0:(at<0?res.length:at),0,{memo:'Y4PL',...o})};
-  if(/^LA/.test(trk)&&/\bHAWAII\b|\bALASKA\b|\bPUERTO RICO\b|\b(APO|FPO|DPO)\b|\b(HI|AK)\s*,?\s*9\d{4}\b|\bPR\s*,?\s*00\d{3}\b/.test(R))
-   add({lv:'stop',id:'LA_LI',t:'ปลายทาง Hawaii, Alaska, Puerto Rico หรือฐานทัพ APO/FPO/DPO ต้องใช้อักษร LI ไม่ใช่ LA',r:'เลขพัสดุนี้ขึ้นต้น LA · 4PL ส่งคืนกรณีนี้ทุกชิ้น ให้ลูกค้าออกเลขใหม่ใน D-Post Inter เป็นหมวด LI'});
+  const terr=/\bHAWAII\b|\bALASKA\b|\bPUERTO RICO\b|\bGUAM\b|\bSAIPAN\b|\bAMERICAN SAMOA\b|\b(APO|FPO|DPO)\b|\b(HI|AK)\s*,?\s*9\d{4}\b|\b(PR|VI)\s*,?\s*00\d{3}\b|\b(GU|MP)\s*,?\s*969\d{2}\b/.exec(R);
+  if(d.c==='US'&&terr)add({lv:'warn',fix:'data',id:'US_TERR',t:'ที่อยู่เป็นดินแดนสหรัฐฯ แต่เลือกปลายทางเป็น USA: ให้ลูกค้าแก้ใน D-Post Inter',r:'ระบบเห็นคำว่า '+terr[0].trim()+' · D-Post Inter กำหนดให้ 13 ดินแดน (เช่น Alaska, Hawaii, Guam, Puerto Rico) และฐานทัพ APO/FPO เลือกชื่อปลายทางเฉพาะ ส่วน United States of America (USA) ใช้กับ 48 รัฐเท่านั้น'});
+  if(/^LA/.test(trk)&&((USF.includes(d.c)&&d.c!=='US')||terr))
+   add({lv:'stop',id:'LA_LI',t:'ปลายทางดินแดนสหรัฐฯ (Hawaii, Alaska, Guam, Puerto Rico ฯลฯ) หรือฐานทัพ APO/FPO ต้องใช้อักษร LI ไม่ใช่ LA',r:'เลขพัสดุนี้ขึ้นต้น LA · 4PL ส่งคืนกรณีนี้ทุกชิ้น ให้ลูกค้าออกเลขใหม่ใน D-Post Inter เป็นหมวด LI'});
   if(d.s==='EPACKET_DDP'&&/IOSS/.test(R)){const m=R.match(/IOSS[^A-Z0-9]{0,8}([A-Z0-9]{4,16})/);if(!m||!/^IM\d{10}$/.test(m[1]))
    add({lv:'stop',id:'IOSS_FMT',t:'เลข IOSS ผิดรูปแบบ: ต้องเป็น IM ตามด้วยตัวเลข 10 หลัก',r:(m?'ระบบอ่านได้ '+m[1]+' · ':'')+'4PL ส่งคืนเพราะ IOSS ผิดรูปแบบ 154 ชิ้นใน ต.ค.–พ.ย. 2569 ให้ลูกค้าแก้ใน D-Post Inter'})}
   if(d.src==='photo'&&ep&&R.trim()&&!/D\s?-?\s?POST/.test(R))
@@ -530,7 +539,7 @@ function findTrk(T){
 function parse(text){
  const T=' '+text.toUpperCase().replace(/\s+/g,' ')+' ';
  const codes=new Set(COUNTRIES.map(c=>c[0]));let c='';
- const dests=new Set();for(const m of T.matchAll(/\(([A-Z]{2})\)/g))if(m[1]!=='TH'&&codes.has(m[1])){c=m[1];dests.add(m[1])}
+ const dests=new Set();for(const m of T.matchAll(/\(([A-Z]{2})\)/g))if(m[1]!=='TH'&&codes.has(m[1])&&!/WEIGHT|WT|NET|GROSS|QTY|VALUE|TEL|PHONE/.test(T.slice(Math.max(0,m.index-14),m.index))){c=m[1];dests.add(m[1])}
  if(!c){let pos=-1;for(const [code,,names] of COUNTRIES)for(const n of names){const i=T.lastIndexOf(n);if(i>pos){pos=i;c=code}}}
  let s='';if(/COURIER\s*POST\s*PLUS/.test(T))s='CPP';else if(/COURIER\s*POST/.test(T))s='CP';else if(/E-?\s?PACKET\s*DDP/.test(T))s='EPACKET_DDP';
  else if(/E-?\s?PACKET\s*ALL-?\s?IN/.test(T))s='EPACKET_ALLIN';else if(/E-?\s?PACKET/.test(T))s='EPACKET';else if(/\bEMS\b/.test(T))s='EMS';
