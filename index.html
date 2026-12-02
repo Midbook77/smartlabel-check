@@ -294,7 +294,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="lib/tesseract.min.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.5.2';
+const APP_VER='1.5.3';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -378,6 +378,8 @@ function assess(d,doneSet){const res=evalp(d);
  if(d.src==='photo'){const at=res.findIndex(x=>x.lv!=='stop'),put=o=>res.splice(at<0?res.length:at,0,o);
   if((d.trks||[]).length>1)put({lv:'warn',fix:'tick',id:'TWO_TRK',memo:'P860',t:'จ่าหน้ามีเลขพัสดุ 2 หมายเลข: ลอกหรือปิดจ่าหน้าและบาร์โค้ดเก่าให้เหลือหมายเลขเดียว',r:'ระบบเห็นในรูป: '+d.trks.join(', ')+' · ชิ้นงาน 2 หมายเลข/2 บาร์โค้ดถูกแจ้งเหตุที่ ศป.สภ. ทุกเดือน'});
   if((d.dests||[]).length>1)put({lv:'warn',fix:'tick',id:'TWO_DEST',memo:'P860',t:'จ่าหน้ามี 2 ประเทศปลายทาง: ถามผู้ฝากแล้วแก้ให้เหลือประเทศเดียว',r:'ระบบเห็นในรูป: '+d.dests.map(x=>(NAME[x]||x)+' ('+x+')').join(', ')+' · ชิ้นงานจ่าหน้า 2 ปลายทางถูกแจ้งเหตุที่ ศป.สภ. ทุกเดือน'})}
+ /* ITMATT reminder only matters for handwritten labels: a label printed from D-Post Inter already carries the data */
+ if(d.src==='photo'&&/D\s?-?\s?POST/.test(String(d.raw||'').toUpperCase())){const i=res.findIndex(x=>x.id==='R24');if(i>=0)res.splice(i,1)}
  /* checks from the 4PL return lists (Oct–Nov 2569) that need the tracking prefix or the raw label text */
  {const R=' '+String(d.raw||'').toUpperCase().replace(/\s+/g,' ')+' ',trk=String(d.trk||'').toUpperCase(),ep=/^EPACKET/.test(d.s||''),add=o=>{const at=res.findIndex(x=>x.lv!=='stop');res.splice(o.lv==='stop'?0:(at<0?res.length:at),0,{memo:'Y4PL',...o})};
   if(/^LA/.test(trk)&&/\bHAWAII\b|\bALASKA\b|\bPUERTO RICO\b|\b(APO|FPO|DPO)\b|\b(HI|AK)\s*,?\s*9\d{4}\b|\bPR\s*,?\s*00\d{3}\b/.test(R))
