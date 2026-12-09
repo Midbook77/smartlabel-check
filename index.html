@@ -115,6 +115,8 @@ input,select{font:inherit;font-size:16px;min-height:46px;border-radius:10px;bord
 .login{display:flex;flex-direction:column;gap:12px}
 .err{color:var(--stop);font-size:14px;min-height:20px}
 body.out .tabs,body.out .demo{display:none}
+.offc{border:2px solid #d71920;background:#fff5f5;border-radius:12px;padding:12px;margin-bottom:12px;display:flex;flex-direction:column;gap:6px}.offc small{color:var(--soft)}.offc .r{display:flex;gap:8px}.offc input{flex:1;min-width:0;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px}#who{cursor:pointer}
+.todohint{display:block;font-weight:400;font-size:12.5px;color:var(--soft);margin-top:2px}.seen{margin-top:4px;font-size:13px;color:#1e7b3c;font-weight:600}
 .acct{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px;display:flex;flex-direction:column;gap:8px}
 .acct .r{display:flex;gap:8px;flex-wrap:wrap}.acct .r .btn{flex:1}
 .acct a.btn{text-decoration:none;text-align:center;display:flex;align-items:center;justify-content:center}
@@ -196,6 +198,8 @@ body.out .tabs,body.out .demo{display:none}
 
 <!-- Scan -->
 <section class="screen on" id="s-scan" aria-label="สแกน">
+<div class="offc" id="offc" hidden><b>ตั้งชื่อที่ทำการของเครื่องนี้ก่อนเริ่มใช้</b><small>ใส่ครั้งเดียว แอปจำไว้ให้ · ใช้แยกสถิติของแต่ละที่ทำการ</small>
+<div class="r"><input id="office2" maxlength="80" placeholder="เช่น 10210 ปณ.หลักสี่ เคาน์เตอร์ 1" aria-label="ชื่อที่ทำการ"><button class="btn red" id="saveOffice2">บันทึก</button></div></div>
 <div class="pend" id="pend" role="status"><div id="pendTxt"></div><button class="btn blue" id="resume">ดูผลต่อ</button><button class="btn" id="cancelCur">ยกเลิกชิ้นนี้</button></div>
 <button class="multi" id="startBatch" type="button"><span class="mi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1a3a8f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="13" height="13" rx="2"/><path d="M8 4h11a2 2 0 0 1 2 2v11"/></svg></span><span><b id="multiT">รับฝากหลายชิ้น</b></span></button>
 <div class="vf" id="vf">
@@ -304,7 +308,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.8.2';
+const APP_VER='1.8.3';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -425,12 +429,12 @@ function drawResult(){
  $('banner').innerHTML=`<h2>${H[0]}</h2><p>${H[1]}</p>`;
  $('parcel').innerHTML=`<div class="p1"><b>${esc(d.trk||'ไม่มีเลขพัสดุ')}</b><span><span class="cc">${esc(d.c||'?')}</span>${esc(NAME[d.c]||'—')} · ${esc(SVC[d.s]||'—')}</span></div><button class="more" type="button" data-more="parcel">${OPEN.has('parcel')?'ย่อ':'ข้อมูลทั้งหมด'}</button><div class="pgrid mx" ${OPEN.has('parcel')?'':'hidden'}><b>บริการ</b><span>${esc(SVC[d.s]||'—')}${d.s&&svcFromTrk(d.trk)===d.s?' <small style="color:var(--soft)">(จากเลขพัสดุ)</small>':''}</span><b>สิ่งของ</b><span>${esc(d.items||'—')}${d.hs?' · HS '+esc(d.hs):''}</span><b>มูลค่า</b><span>${isNaN(d.v)?'—':esc(d.v)+' '+esc(d.cur)} · origin ${esc(d.o||'—')}</span><b>น้ำหนัก</b><span>${d.w>0?esc(d.w)+' กก.':'—'}</span></div>`;
  const bad=res.filter(x=>x.lv==='stop'||x.lv==='warn'),good=res.filter(x=>x.lv==='ok'),info=res.filter(x=>x.lv==='info');
- $('todoHead').textContent=noRules?'สิ่งที่ต้องทำก่อนรับฝาก':bad.length?'สิ่งที่ต้องทำก่อนรับฝาก':'ไม่มีรายการที่ต้องแก้';
+ $('todoHead').innerHTML=noRules?'สิ่งที่ต้องทำก่อนรับฝาก':bad.length?'สิ่งที่ต้องทำก่อนรับฝาก'+(bad.some(x=>x.lv==='warn'&&x.fix!=='data')?'<small class="todohint">ติ๊ก ☑ เมื่อตรวจหรือทำข้อนั้นแล้ว</small>':''):'ไม่มีรายการที่ต้องแก้';
  $('todo').innerHTML=bad.map(x=>{
   if(x.lv==='stop')return `<li class="l-stop"><span class="ico i-stop">!</span><div><div class="t">${esc(x.t)}</div>${more(x)}<div class="acts"><button class="btn blue" data-a="edit">เปลี่ยนบริการ / แก้ข้อมูล</button><button class="btn" data-a="reject">ปฏิเสธรับฝาก</button></div></div></li>`;
   if(x.fix==='data')return `<li class="l-warn"><span class="ico" style="background:#c98a00">!</span><div><div class="t">${esc(x.t)}</div>${more(x)}<div class="acts"><button class="btn blue" data-a="edit">แก้ข้อมูล</button></div></div></li>`;
   const on=done.has(x.id);
-  return `<li class="${on?'done':'l-warn'}"><input type="checkbox" data-id="${x.id}" ${on?'checked':''} aria-label="ทำแล้ว: ${esc(x.t)}"><div><div class="t">${esc(x.t)}</div>${more(x)}</div></li>`}).join('')+
+  return `<li class="${on?'done':'l-warn'}"><input type="checkbox" data-id="${x.id}" ${on?'checked':''} aria-label="ทำแล้ว: ${esc(x.t)}"><div><div class="t">${esc(x.t)}</div>${seenMark(x,d)}${more(x)}</div></li>`}).join('')+
   info.map(x=>`<li class="l-info"><span class="ico" style="background:#2b6cd6">i</span><div><div class="t">${esc(x.t)}</div>${more(x)}</div></li>`).join('')+
   (good.length?`<li class="done okgrp"><span class="ico i-ok">✓</span><div><div class="t">ผ่าน ${good.length} ข้อ</div><button class="more" type="button" data-more="okgrp">${OPEN.has('okgrp')?'ย่อ':'ดูรายการ'}</button><ul class="mx" ${OPEN.has('okgrp')?'':'hidden'}>${good.map(x=>`<li>${esc(x.t)}${memoLink(x.memo)}</li>`).join('')}</ul></div></li>`:'')||
   (RULES.length?`<li class="done"><span class="ico i-ok">✓</span><div><div class="t">ไม่พบเงื่อนไขพิเศษสำหรับปลายทางและบริการนี้</div><small>ตรวจตามขั้นตอนปกติ</small></div></li>`:'');
@@ -439,6 +443,9 @@ function drawResult(){
  $('back').lastChild.textContent=bItem?'กลับรายการชุดนี้':'กลับหน้าสแกน';
  if(!cur.firstLv&&!noRules){cur.firstLv=lv;cur.firstIds=res.filter(x=>x.lv==='stop'||x.lv==='warn'||x.lv==='info').map(x=>x.id)}
 }
+function seenMark(x,d){const t=String(x.t||'').toUpperCase(),raw=String(d.raw||'').toUpperCase().replace(/[^A-Z]+/g,' ');
+ const hit=(/CONTENT\s*CHECK/.test(t)&&/CONTENT ?CHECK/.test(raw))||(/KNOWN\s*CUSTOMER/.test(t)&&/KNOWN ?CUSTOMER/.test(raw));
+ return hit?'<div class="seen">✓ ระบบเห็นข้อความนี้บนพัสดุแล้ว ตรวจแล้วติ๊กได้เลย</div>':''}
 $('todo').addEventListener('change',e=>{const id=e.target.dataset.id;if(!id)return;e.target.checked?done.add(id):done.delete(id);drawResult()});
 $('todo').addEventListener('click',e=>{const a=e.target.dataset&&e.target.dataset.a;if(a==='edit')openSheet('แก้ข้อมูล หรือเปลี่ยนบริการ');if(a==='reject')finish('stop')});
 $('edit').addEventListener('click',()=>openSheet('แก้ข้อมูลพัสดุ'));
@@ -790,8 +797,12 @@ const CFG=window.SLC_CONFIG||{};
 const sb=window.supabase&&CFG.url?window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:false}}):null;
 const thDate=s=>{try{return new Date(s).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'})}catch(e){return ''}};
 let office='';try{office=localStorage.getItem('slc_office')||''}catch(e){}
-function drawOffice(){$('who').textContent=office||'ยังไม่ได้ตั้งชื่อที่ทำการ · ตั้งได้ที่แท็บกฎ';$('office').value=office}
-$('saveOffice').addEventListener('click',()=>{office=$('office').value.trim().slice(0,80);try{localStorage.setItem('slc_office',office)}catch(e){}drawOffice();toast('บันทึกชื่อที่ทำการแล้ว')});
+function drawOffice(){$('who').textContent=office?office+' ✎':'ยังไม่ได้ตั้งชื่อที่ทำการ · แตะเพื่อตั้ง';$('office').value=office;$('office2').value=office;$('offc').hidden=!!office}
+function setOffice(v){office=String(v||'').trim().slice(0,80);if(!office){toast('ใส่ชื่อที่ทำการก่อน');return}try{localStorage.setItem('slc_office',office)}catch(e){}drawOffice();toast('บันทึกชื่อที่ทำการแล้ว แอปจะจำไว้ให้')}
+$('saveOffice').addEventListener('click',()=>setOffice($('office').value));
+$('saveOffice2').addEventListener('click',()=>setOffice($('office2').value));
+$('office2').addEventListener('keydown',e=>{if(e.key==='Enter')setOffice($('office2').value)});
+$('who').addEventListener('click',()=>{go('scan');$('offc').hidden=false;$('office2').focus()});
 function useSaved(msg){try{RULES=JSON.parse(localStorage.getItem('slc_rules')||'[]')}catch(e){RULES=[]}
  $('ver').querySelector('.dot').style.background='#c98a00';$('ver').title='เวอร์ชัน '+APP_VER+' · '+(RULES.length?'ใช้กฎที่บันทึกไว้ในเครื่อง':'ยังไม่มีกฎ');toast(msg)}
 async function loadRules(){
