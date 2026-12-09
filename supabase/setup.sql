@@ -238,3 +238,29 @@ create policy "memos: admin writes" on public.memos for all to authenticated usi
 grant select on public.memos to anon, authenticated;
 grant insert, update, delete on public.memos to authenticated;
 -- Memo contents are entered on admin.html (tab "บันทึกสั่งการ").
+
+-- ---------- viewer: read-only dashboard account (stats, scan list with tracking numbers partly hidden) ----------
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check check (role in ('staff','admin','viewer'));
+create or replace function private.can_view() returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and role in ('admin','viewer'));
+$$;
+revoke execute on function private.can_view() from public, anon;
+grant execute on function private.can_view() to authenticated;
+create or replace function public.scan_list(since timestamptz default null)
+returns table (id bigint, created_at timestamptz, office text, tracking text, country text, service text,
+               first_level text, outcome text, rule_ids text[], source text)
+language sql stable security definer set search_path = public as $$
+  select s.id, s.created_at, s.office,
+         case when s.tracking is null then null
+              when private.is_admin() then s.tracking
+              when char_length(s.tracking) > 10 then left(s.tracking,6) || '•••' || right(s.tracking,4)
+              else left(s.tracking,2) || '•••' end,
+         s.country, s.service, s.first_level, s.outcome, s.rule_ids, s.source
+  from public.scans s
+  where private.can_view() and (since is null or s.created_at >= since)
+  order by s.created_at desc
+  limit 10000;
+$$;
+revoke execute on function public.scan_list(timestamptz) from public, anon;
+grant execute on function public.scan_list(timestamptz) to authenticated;
