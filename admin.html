@@ -94,6 +94,9 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:60
 <div class="card"><h2>รายวัน</h2><div class="scroll"><table id="byDay"></table></div></div>
 <div class="card"><h2>ที่ทำการ</h2><div class="scroll"><table id="byOffice"></table></div></div>
 </div>
+<div class="card" style="margin-top:16px"><div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;justify-content:space-between"><h2 style="margin:0">รายการที่สแกน <span class="muted" id="listN" style="font-size:14px;font-weight:400"></span></h2>
+<label class="f" style="width:260px">ค้นหาเลขพัสดุ / ที่ทำการ<input id="listQ" placeholder="เช่น LX123456785TH"></label></div>
+<div class="scroll" style="max-height:560px;overflow-y:auto;margin-top:10px"><table id="scanList"></table></div></div>
 <p class="muted">นับจากพัสดุที่กดยืนยันรับฝากหรือปฏิเสธในแอป "แก้ก่อนรับฝาก" คือชิ้นที่ผลแรกเป็นเหลืองหรือแดง ซึ่งถ้าไม่มีระบบอาจถูกส่งออกไปทั้งที่ยังไม่ครบ</p>
 </section>
 
@@ -225,9 +228,17 @@ async function loadStats(){
  const bo=countBy(scans,s=>s.office||'(ไม่ระบุ)');table($('byOffice'),['ที่ทำการ','ชิ้น'],bo.map(([r,c])=>[esc(r),c]),bo[0]&&bo[0][1]);
  const days2=new Map();scans.forEach(s=>{const d=new Date(s.created_at).toLocaleDateString('sv-SE');const v=days2.get(d)||{n:0,ok:0,fix:0,stop:0};v.n++;v[s.outcome]=(v[s.outcome]||0)+1;days2.set(d,v)});
  const dr=[...days2].sort((a,b)=>b[0].localeCompare(a[0])),dm=Math.max(0,...dr.map(d=>d[1].n));
- table($('byDay'),['วันที่','ผ่าน','แก้แล้วผ่าน','ปฏิเสธ','รวม'],dr.map(([d,v])=>[new Date(d).toLocaleDateString('th-TH',{day:'numeric',month:'short'}),v.ok||0,v.fix||0,v.stop||0,v.n]),dm)}
+ table($('byDay'),['วันที่','ผ่าน','แก้แล้วผ่าน','ปฏิเสธ','รวม'],dr.map(([d,v])=>[new Date(d).toLocaleDateString('th-TH',{day:'numeric',month:'short'}),v.ok||0,v.fix||0,v.stop||0,v.n]),dm);drawList()}
+const LV={ok:'<span style="color:var(--ok)">เขียว</span>',warn:'<span style="color:#a06c00">เหลือง</span>',stop:'<span style="color:var(--stop)">แดง</span>'};
+const OC={ok:'ผ่านทันที',fix:'แก้แล้วผ่าน',stop:'ปฏิเสธ'},SRC={photo:'ถ่ายรูป',sample:'ตัวอย่าง',manual:'กรอกเอง'};
+function drawList(){const q=($('listQ').value||'').trim().toUpperCase();
+ const rows=scans.filter(s=>!q||String(s.tracking||'').includes(q)||String(s.office||'').toUpperCase().includes(q));
+ $('listN').textContent=`${rows.length} ชิ้น`+(rows.length>1000?' · แสดง 1,000 ล่าสุด':'');
+ $('scanList').innerHTML='<tr><th>วันเวลา</th><th>ที่ทำการ</th><th>เลขพัสดุ</th><th>ปลายทาง</th><th>บริการ</th><th>ผลครั้งแรก</th><th>ผลสุดท้าย</th><th>กฎที่เจอ</th><th>วิธี</th></tr>'+
+  (rows.length?rows.slice(0,1000).map(s=>`<tr><td style="white-space:nowrap">${new Date(s.created_at).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td><td>${esc(s.office||'(ไม่ระบุ)')}</td><td style="font-family:monospace;white-space:nowrap"><b>${esc(s.tracking||'—')}</b></td><td>${esc(s.country||'')}</td><td>${esc(s.service||'')}</td><td>${LV[s.first_level]||''}</td><td>${OC[s.outcome]||esc(s.outcome||'')}</td><td class="muted">${esc((s.rule_ids||[]).join(' '))}</td><td class="muted">${SRC[s.source]||esc(s.source||'')}</td></tr>`).join(''):'<tr><td colspan="9" class="muted">ยังไม่มีข้อมูล</td></tr>')}
+$('listQ').addEventListener('input',drawList);
 $('range').addEventListener('change',loadStats);$('officeF').addEventListener('change',loadStats);$('reload').addEventListener('click',loadStats);
-$('csv').addEventListener('click',()=>{const cols=['created_at','office','country','service','first_level','outcome','rule_ids','source'];
+$('csv').addEventListener('click',()=>{const cols=['created_at','office','tracking','country','service','first_level','outcome','rule_ids','source'];
  const q=v=>'"'+String(Array.isArray(v)?v.join(' '):v??'').replace(/"/g,'""')+'"';
  const csv='﻿'+cols.join(',')+'\n'+scans.map(s=>cols.map(c=>q(s[c])).join(',')).join('\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='smartlabel-scans.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)});

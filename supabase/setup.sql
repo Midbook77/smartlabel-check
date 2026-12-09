@@ -116,12 +116,16 @@ create table if not exists public.scans (
   outcome text check (outcome in ('ok','fix','stop')),           -- accepted at once / fixed then accepted / refused
   rule_ids text[] not null default '{}',
   source text,                                                    -- photo, sample, manual
+  tracking text,                                                  -- S10 tracking number (no names or addresses)
   constraint scans_country_len check (country is null or char_length(country) <= 3),
   constraint scans_service_ok check (service is null or service in ('EMS','EPACKET','EPACKET_ALLIN','EPACKET_DDP','AIR','CP','CPP','REG','ORD')),
   constraint scans_office_len check (char_length(coalesce(office,'')) <= 80),
   constraint scans_rules_len check (cardinality(rule_ids) <= 30),
-  constraint scans_source_ok check (source is null or source in ('photo','sample','manual'))
+  constraint scans_source_ok check (source is null or source in ('photo','sample','manual')),
+  constraint scans_tracking_ok check (tracking is null or tracking ~ '^[A-Z0-9]{8,20}$')
 );
+alter table public.scans add column if not exists tracking text;
+create index if not exists scans_tracking on public.scans (tracking);
 create index if not exists scans_created_at on public.scans (created_at desc);
 create index if not exists scans_user_id on public.scans (user_id);
 

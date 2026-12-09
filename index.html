@@ -304,7 +304,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.8.1';
+const APP_VER='1.8.2';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -465,7 +465,7 @@ $('done').addEventListener('click',()=>{if(bItem){leaveItem();return}finish(cur.
 function finish(k){
  if(bItem){if(k==='stop')bItem.rejected=true;leaveItem();toast(k==='stop'?'แยกชิ้นนี้ออก: ปฏิเสธรับฝาก':'');return}
  const keep=shot;shot=null;addHist(cur,done,k,keep);
- logScan({office:me.office||'',country:cur.c,service:cur.s,first_level:cur.firstLv||null,outcome:k,rule_ids:cur.firstIds||[],source:cur.via||'manual'});
+ logScan({office:me.office||'',tracking:trkOf(cur),country:cur.c,service:cur.s,first_level:cur.firstLv||null,outcome:k,rule_ids:cur.firstIds||[],source:cur.via||'manual'});
  toast(k==='stop'?'บันทึก: ปฏิเสธรับฝาก':'บันทึก: รับฝากแล้ว '+(cur.trk||''));
  clearCur();drawStats();go('scan');
 }
@@ -732,7 +732,7 @@ function cancelBatch(){if(!batch)return;batch.items.forEach(i=>URL.revokeObjectU
  $('multiT').textContent='รับฝากหลายชิ้น';go('scan');toast('ยกเลิกชุดนี้แล้ว')}
 function acceptBatch(){let a=0,r=0;batch.items.forEach(it=>{const d=it.p;if(!d)return;const k=it.rejected?'stop':(d.firstLv==='ok'?'ok':'fix');it.rejected?r++:a++;
   addHist(d,it.done,k,it.url);it.kept=true;
-  logScan({office:me.office||'',country:d.c,service:d.s,first_level:d.firstLv||null,outcome:k,rule_ids:d.firstIds||[],source:'photo'})});
+  logScan({office:me.office||'',tracking:trkOf(d),country:d.c,service:d.s,first_level:d.firstLv||null,outcome:k,rule_ids:d.firstIds||[],source:'photo'})});
  save();batch.items.forEach(i=>{if(!i.kept)URL.revokeObjectURL(i.url)});batch=null;bItem=null;$('multiT').textContent='รับฝากหลายชิ้น';drawStats();drawPend();go('scan');
  toast(`บันทึกแล้ว: รับฝาก ${a} ชิ้น`+(r?` · ปฏิเสธ ${r} ชิ้น`:''))}
 const sheetGone=()=>{if(bItem&&!$('s-result').classList.contains('on'))leaveItem(true)};
@@ -814,6 +814,7 @@ let flushing=false;
 async function flushScans(){if(!sb||!pending.length||flushing)return;flushing=true;const rows=pending.slice();
  let ok=false;try{const {error}=await sb.from('scans').insert(rows);if(!error){ok=true;pending=pending.slice(rows.length);savePending()}}finally{flushing=false}
  if(ok&&pending.length)flushScans()}
+const trkOf=p=>{const t=String((p&&p.trk)||'').replace(/\s/g,'').toUpperCase();return /^[A-Z0-9]{8,20}$/.test(t)?t:null};
 function logScan(row){pending.push(row);savePending();flushScans()}
 const me={get office(){return office}};
 drawOffice();drawStats();loadRules().then(flushScans);
