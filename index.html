@@ -116,7 +116,8 @@ input,select{font:inherit;font-size:16px;min-height:46px;border-radius:10px;bord
 .err{color:var(--stop);font-size:14px;min-height:20px}
 body.out .tabs,body.out .demo{display:none}
 .offc{border:2px solid #d71920;background:#fff5f5;border-radius:12px;padding:12px;margin-bottom:12px;display:flex;flex-direction:column;gap:6px}.offc small{color:var(--soft)}.offc .r{display:flex;gap:8px}.offc input{flex:1;min-width:0;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px}#who{cursor:pointer}
-.todohint{display:block;font-weight:400;font-size:12.5px;color:var(--soft);margin-top:2px}.seen{margin-top:4px;font-size:13px;color:#1e7b3c;font-weight:600}
+.todohint{display:block;font-weight:400;font-size:12.5px;color:var(--soft);margin-top:2px}.cats{flex-wrap:wrap;gap:6px!important}.cats .btn{padding:7px 12px;font-size:14px}
+.seen{margin-top:4px;font-size:13px;color:#1e7b3c;font-weight:600}
 .acct{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px;display:flex;flex-direction:column;gap:8px}
 .acct .r{display:flex;gap:8px;flex-wrap:wrap}.acct .r .btn{flex:1}
 .acct a.btn{text-decoration:none;text-align:center;display:flex;align-items:center;justify-content:center}
@@ -308,7 +309,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.8.3';
+const APP_VER='1.8.4';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -397,7 +398,7 @@ document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{if(
 
 function evalp(d){const r=RULES.map(x=>{const y=runRule(x,d);return y&&{...y,id:x.id,memo:x.memo_id||''}}).filter(Boolean);const rank={stop:0,warn:1,info:2,ok:3};return r.sort((a,b)=>rank[a.lv]-rank[b.lv])}
 function assess(d,doneSet){const res=evalp(d);
- if(d.src==='photo'){const CN={gift:'Gift',merch:'Merchandise',doc:'Documents',sample:'Commercial Sample',other:'Other'};res.splice(res.findIndex(x=>x.lv==='ok')<0?res.length:res.findIndex(x=>x.lv==='ok'),0,{lv:'warn',fix:'tick',id:'CN22',t:`ตรวจช่องที่ติ๊กบน CN22 ว่าเป็น ${CN[d.cat]}`,r:d.catSeen?'ระบบเห็นว่าติ๊กช่องนี้ ช่วยยืนยันอีกครั้ง ช่องนี้ใช้ตัดสินเงื่อนไขบางบริการ':'ระบบอ่านช่องติ๊กจากภาพไม่ได้ ช่องนี้ใช้ตัดสินเงื่อนไขบางบริการ'})}
+ if(d.src==='photo'){const CN={gift:'Gift',merch:'Merchandise',doc:'Documents',sample:'Commercial Sample',other:'Other'};res.splice(res.findIndex(x=>x.lv==='ok')<0?res.length:res.findIndex(x=>x.lv==='ok'),0,{lv:'warn',fix:'tick',id:'CN22',t:d.catSeen?`แอปเห็นบน CN22 ติ๊กช่อง ${CN[d.cat]} ถูกต้องไหม`:'เลือกช่องที่ติ๊กบน CN22',r:'ประเภทสิ่งของใช้ตัดสินเงื่อนไขหลายข้อ เช่น ePacket / EMS ไป EU ส่งได้เฉพาะ Gift (บันทึก บร.(จร.)/3513) · ลงทะเบียน/ธรรมดาไปสหรัฐฯ ส่งได้เฉพาะเอกสาร (บันทึก รร.(ปร.3)/2826) · ตรวจให้ตรงกับของจริงตามบันทึก บร.(สด.1)/1850 ข้อ 2.2 ถ้าไม่ตรงให้ลูกค้าแก้ช่องติ๊กแล้วกดประเภทที่ถูกต้อง'})}
  if(d.src==='photo'){const at=res.findIndex(x=>x.lv!=='stop'),put=o=>res.splice(at<0?res.length:at,0,o);
   if((d.trks||[]).length>1)put({lv:'warn',fix:'tick',id:'TWO_TRK',memo:'P860',t:'จ่าหน้ามีเลขพัสดุ 2 หมายเลข: ลอกหรือปิดจ่าหน้าและบาร์โค้ดเก่าให้เหลือหมายเลขเดียว',r:'ระบบเห็นในรูป: '+d.trks.join(', ')+' · ชิ้นงาน 2 หมายเลข/2 บาร์โค้ดถูกแจ้งเหตุที่ ศป.สภ. ทุกเดือน'});
   if((d.dests||[]).length>1)put({lv:'warn',fix:'tick',id:'TWO_DEST',memo:'P860',t:'จ่าหน้ามี 2 ประเทศปลายทาง: ถามผู้ฝากแล้วแก้ให้เหลือประเทศเดียว',r:'ระบบเห็นในรูป: '+d.dests.map(x=>(NAME[x]||x)+' ('+x+')').join(', ')+' · ชิ้นงานจ่าหน้า 2 ปลายทางถูกแจ้งเหตุที่ ศป.สภ. ทุกเดือน'})}
@@ -433,6 +434,7 @@ function drawResult(){
  $('todo').innerHTML=bad.map(x=>{
   if(x.lv==='stop')return `<li class="l-stop"><span class="ico i-stop">!</span><div><div class="t">${esc(x.t)}</div>${more(x)}<div class="acts"><button class="btn blue" data-a="edit">เปลี่ยนบริการ / แก้ข้อมูล</button><button class="btn" data-a="reject">ปฏิเสธรับฝาก</button></div></div></li>`;
   if(x.fix==='data')return `<li class="l-warn"><span class="ico" style="background:#c98a00">!</span><div><div class="t">${esc(x.t)}</div>${more(x)}<div class="acts"><button class="btn blue" data-a="edit">แก้ข้อมูล</button></div></div></li>`;
+  if(x.id==='CN22')return cn22Item(x,d);
   const on=done.has(x.id);
   return `<li class="${on?'done':'l-warn'}"><input type="checkbox" data-id="${x.id}" ${on?'checked':''} aria-label="ทำแล้ว: ${esc(x.t)}"><div><div class="t">${esc(x.t)}</div>${seenMark(x,d)}${more(x)}</div></li>`}).join('')+
   info.map(x=>`<li class="l-info"><span class="ico" style="background:#2b6cd6">i</span><div><div class="t">${esc(x.t)}</div>${more(x)}</div></li>`).join('')+
@@ -443,11 +445,19 @@ function drawResult(){
  $('back').lastChild.textContent=bItem?'กลับรายการชุดนี้':'กลับหน้าสแกน';
  if(!cur.firstLv&&!noRules){cur.firstLv=lv;cur.firstIds=res.filter(x=>x.lv==='stop'||x.lv==='warn'||x.lv==='info').map(x=>x.id)}
 }
+const CATS=[['merch','Merchandise','สินค้าขาย'],['gift','Gift','ของขวัญ'],['doc','Documents','เอกสาร'],['sample','Sample','ตัวอย่างสินค้า'],['other','Other','อื่นๆ']];
+function cn22Item(x,d){const on=done.has('CN22'),cn=CATS.find(c=>c[0]===d.cat);
+ const head=on?`CN22: ${cn?cn[1]+' ('+cn[2]+')':''} · ยืนยันแล้ว`:x.t;
+ const btns=(d.catSeen&&!on?`<button class="btn blue" type="button" data-cat="ok">✓ ถูกต้อง</button>`:'')+
+  CATS.filter(c=>!(d.catSeen&&!on&&c[0]===d.cat)).map(c=>`<button class="btn${on&&c[0]===d.cat?' blue':''}" type="button" data-cat="${c[0]}" title="${c[2]}">${c[1]}</button>`).join('');
+ return `<li class="${on?'done':'l-warn'}"><span class="ico" style="background:${on?'var(--ok)':'#c98a00'}">${on?'✓':'?'}</span><div><div class="t">${esc(head)}</div><div class="acts cats">${btns}</div>${more(x)}</div></li>`}
 function seenMark(x,d){const t=String(x.t||'').toUpperCase(),raw=String(d.raw||'').toUpperCase().replace(/[^A-Z]+/g,' ');
  const hit=(/CONTENT\s*CHECK/.test(t)&&/CONTENT ?CHECK/.test(raw))||(/KNOWN\s*CUSTOMER/.test(t)&&/KNOWN ?CUSTOMER/.test(raw));
  return hit?'<div class="seen">✓ ระบบเห็นข้อความนี้บนพัสดุแล้ว ตรวจแล้วติ๊กได้เลย</div>':''}
 $('todo').addEventListener('change',e=>{const id=e.target.dataset.id;if(!id)return;e.target.checked?done.add(id):done.delete(id);drawResult()});
-$('todo').addEventListener('click',e=>{const a=e.target.dataset&&e.target.dataset.a;if(a==='edit')openSheet('แก้ข้อมูล หรือเปลี่ยนบริการ');if(a==='reject')finish('stop')});
+$('todo').addEventListener('click',e=>{const k=e.target.dataset&&e.target.dataset.cat;
+ if(k&&cur){if(k!=='ok'){cur.cat=k;cur.catSeen=true}done.add('CN22');drawResult();toast(k==='ok'?'ยืนยันประเภทแล้ว':'เปลี่ยนเป็น '+CATS.find(c=>c[0]===k)[1]+' แล้ว ตรวจกฎใหม่ให้แล้ว');return}
+ const a=e.target.dataset&&e.target.dataset.a;if(a==='edit')openSheet('แก้ข้อมูล หรือเปลี่ยนบริการ');if(a==='reject')finish('stop')});
 $('edit').addEventListener('click',()=>openSheet('แก้ข้อมูลพัสดุ'));
 /* the photo of the parcel being checked stays until the parcel is finished or cancelled */
 let shot=null;
