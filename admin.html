@@ -33,6 +33,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{color:var(--soft);font-weight:600;font-size:13px}
 td:first-child{white-space:nowrap}
+#byRule td:first-child{white-space:normal;width:75%}
 tr.click{cursor:pointer}tr.click:hover{background:var(--tint)}
 .barcell{display:flex;align-items:center;gap:8px}
 .bar{height:10px;border-radius:5px;background:#9fb3e6;flex:none}
@@ -90,7 +91,7 @@ body.viewer #newRule,body.viewer #newMemo,body.viewer #shSave,body.viewer #shDel
 <button class="btn" id="reload" style="align-self:flex-end">โหลดใหม่</button><button class="btn blue" id="csv" style="align-self:flex-end">ดาวน์โหลด CSV</button></div>
 <div class="kpis" id="kpis"></div>
 <div class="two">
-<div class="card"><h2>กฎที่เจอบ่อย</h2><div class="scroll"><table id="byRule"></table></div></div>
+<div class="card" style="grid-column:1/-1"><h2>กฎที่เจอบ่อย</h2><div class="scroll"><table id="byRule"></table></div></div>
 <div class="card"><h2>ปลายทาง</h2><div class="scroll"><table id="byCountry"></table></div></div>
 <div class="card"><h2>รายวัน</h2><div class="scroll"><table id="byDay"></table></div></div>
 <div class="card"><h2>ที่ทำการ</h2><div class="scroll"><table id="byOffice"></table></div></div>
@@ -215,7 +216,14 @@ $('logout').addEventListener('click',async()=>{await sb.auth.signOut();location.
 function table(el,head,rows,max){
  el.innerHTML=`<tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>`+(rows.length?rows.map(r=>`<tr>${r.map((c,i)=>i===r.length-1&&max?`<td><div class="barcell"><div class="bar" style="width:${Math.max(3,Math.round(c/max*140))}px"></div>${c}</div></td>`:`<td>${c}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${head.length}" class="muted">ยังไม่มีข้อมูล</td></tr>`)}
 const countBy=(arr,f)=>{const m=new Map();arr.forEach(x=>[].concat(f(x)).forEach(k=>{if(k)m.set(k,(m.get(k)||0)+1)}));return[...m].sort((a,b)=>b[1]-a[1])};
+const BUILTIN={CN22:'ตรวจช่องที่ติ๊กบน CN22 ให้ตรงกับสิ่งของ (Gift / Merchandise / Documents ฯลฯ)',DPOST:'ตรวจว่าจ่าหน้าพิมพ์จาก D-Post Inter',DESC50:'คำสำแดงยาวเกิน 50 ตัวอักษร',IOSS_FMT:'เลข IOSS ผิดรูปแบบ',LA_LI:'ปลายทางดินแดนสหรัฐฯ / APO-FPO ต้องใช้อักษร LI ไม่ใช่ LA',US_TERR:'ที่อยู่เป็นดินแดนสหรัฐฯ แต่เลือกปลายทางเป็น USA',TWO_TRK:'จ่าหน้ามีเลขพัสดุ 2 หมายเลข',TWO_DEST:'จ่าหน้ามี 2 ประเทศปลายทาง'};
+let ruleInfo={};
+async function loadRuleInfo(){if(Object.keys(ruleInfo).length)return;const {data}=await sb.from('rules').select('id,title,level');(data||[]).forEach(r=>ruleInfo[r.id]=r)}
+const LVC={warn:'#a06c00',stop:'var(--stop)',info:'#2b6cd6'};
+const ruleName=id=>{const r=ruleInfo[id];return r?r.title:(BUILTIN[id]||'')};
+const ruleCell=id=>{const r=ruleInfo[id],t=ruleName(id);return `<b style="color:${(r&&LVC[r.level])||'#a06c00'}">${esc(id)}</b>${t?`<div class="muted" style="font-size:13px;line-height:1.35;max-width:440px">${esc(t)}</div>`:''}`};
 async function loadStats(){
+ await loadRuleInfo();
  const days=+$('range').value;let since=null;
  if(days){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(days-1));since=d.toISOString()}
  const {data,error}=await sb.rpc('scan_list',{since});if(error){toast('โหลดสถิติไม่ได้: '+error.message);return}
@@ -225,7 +233,7 @@ async function loadStats(){
  const n=scans.length,k=o=>scans.filter(s=>s.outcome===o).length,caught=scans.filter(s=>s.first_level&&s.first_level!=='ok').length;
  $('kpis').innerHTML=[['ตรวจทั้งหมด',n,'var(--ink)'],['ผ่านทันที',k('ok'),'var(--ok)'],['แก้แล้วผ่าน',k('fix'),'#a06c00'],['ปฏิเสธ',k('stop'),'var(--stop)'],
   ['แก้ก่อนรับฝาก',n?Math.round(caught/n*100)+'%':'—','var(--blue)']].map(x=>`<div class="kpi"><b style="color:${x[2]}">${x[1]}</b><span>${x[0]}</span></div>`).join('');
- const br=countBy(scans,s=>s.rule_ids||[]);table($('byRule'),['กฎ','ครั้ง'],br.map(([r,c])=>[esc(r),c]),br[0]&&br[0][1]);
+ const br=countBy(scans,s=>s.rule_ids||[]);table($('byRule'),['กฎ','ครั้ง'],br.map(([r,c])=>[ruleCell(r),c]),br[0]&&br[0][1]);
  const bc=countBy(scans,s=>s.country);table($('byCountry'),['ปลายทาง','ชิ้น'],bc.map(([r,c])=>[esc(r),c]),bc[0]&&bc[0][1]);
  const bo=countBy(scans,s=>s.office||'(ไม่ระบุ)');table($('byOffice'),['ที่ทำการ','ชิ้น'],bo.map(([r,c])=>[esc(r),c]),bo[0]&&bo[0][1]);
  const days2=new Map();scans.forEach(s=>{const d=new Date(s.created_at).toLocaleDateString('sv-SE');const v=days2.get(d)||{n:0,ok:0,fix:0,stop:0};v.n++;v[s.outcome]=(v[s.outcome]||0)+1;days2.set(d,v)});
@@ -237,7 +245,7 @@ function drawList(){const q=($('listQ').value||'').trim().toUpperCase();
  const rows=scans.filter(s=>!q||String(s.tracking||'').includes(q)||String(s.office||'').toUpperCase().includes(q));
  $('listN').textContent=`${rows.length} ชิ้น`+(rows.length>1000?' · แสดง 1,000 ล่าสุด':'');
  $('scanList').innerHTML='<tr><th>วันเวลา</th><th>ที่ทำการ</th><th>เลขพัสดุ</th><th>ปลายทาง</th><th>บริการ</th><th>ผลครั้งแรก</th><th>ผลสุดท้าย</th><th>กฎที่เจอ</th><th>วิธี</th></tr>'+
-  (rows.length?rows.slice(0,1000).map(s=>`<tr><td style="white-space:nowrap">${new Date(s.created_at).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td><td>${esc(s.office||'(ไม่ระบุ)')}</td><td style="font-family:monospace;white-space:nowrap"><b>${esc(s.tracking||'—')}</b></td><td>${esc(s.country||'')}</td><td>${esc(s.service||'')}</td><td>${LV[s.first_level]||''}</td><td>${OC[s.outcome]||esc(s.outcome||'')}</td><td class="muted">${esc((s.rule_ids||[]).join(' '))}</td><td class="muted">${SRC[s.source]||esc(s.source||'')}</td></tr>`).join(''):'<tr><td colspan="9" class="muted">ยังไม่มีข้อมูล</td></tr>')}
+  (rows.length?rows.slice(0,1000).map(s=>`<tr><td style="white-space:nowrap">${new Date(s.created_at).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td><td>${esc(s.office||'(ไม่ระบุ)')}</td><td style="font-family:monospace;white-space:nowrap"><b>${esc(s.tracking||'—')}</b></td><td>${esc(s.country||'')}</td><td>${esc(s.service||'')}</td><td>${LV[s.first_level]||''}</td><td>${OC[s.outcome]||esc(s.outcome||'')}</td><td class="muted">${(s.rule_ids||[]).map(r=>`<span title="${esc(ruleName(r))}" style="cursor:help;border-bottom:1px dotted #9aa3b8">${esc(r)}</span>`).join(' ')}</td><td class="muted">${SRC[s.source]||esc(s.source||'')}</td></tr>`).join(''):'<tr><td colspan="9" class="muted">ยังไม่มีข้อมูล</td></tr>')}
 $('listQ').addEventListener('input',drawList);
 $('range').addEventListener('change',loadStats);$('officeF').addEventListener('change',loadStats);$('reload').addEventListener('click',loadStats);
 $('csv').addEventListener('click',()=>{const cols=['created_at','office','tracking','country','service','first_level','outcome','rule_ids','source'];
