@@ -97,7 +97,7 @@ body.viewer #newRule,body.viewer #newMemo,body.viewer #shSave,body.viewer #shDel
 <div class="card"><h2>ที่ทำการ</h2><div class="scroll"><table id="byOffice"></table></div></div>
 </div>
 <div class="card" style="margin-top:16px"><div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;justify-content:space-between"><h2 style="margin:0">รายการที่สแกน <span class="muted" id="listN" style="font-size:14px;font-weight:400"></span></h2>
-<label class="f" style="width:260px">ค้นหาเลขพัสดุ / ที่ทำการ<input id="listQ" placeholder="เช่น LX123456785TH"></label></div>
+<div style="display:flex;gap:10px;align-items:flex-end"><label style="display:flex;gap:6px;align-items:center;font-size:14px;white-space:nowrap"><input type="checkbox" id="listBad"> เฉพาะที่ผู้ใช้บอกว่าไม่ถูก</label><label class="f" style="width:260px">ค้นหาเลขพัสดุ / ที่ทำการ<input id="listQ" placeholder="เช่น LX123456785TH"></label></div></div>
 <div class="scroll" style="max-height:560px;overflow-y:auto;margin-top:10px"><table id="scanList"></table></div></div>
 <p class="muted">นับจากพัสดุที่กดยืนยันรับฝากหรือปฏิเสธในแอป "แก้ก่อนรับฝาก" คือชิ้นที่ผลแรกเป็นเหลืองหรือแดง ซึ่งถ้าไม่มีระบบอาจถูกส่งออกไปทั้งที่ยังไม่ครบ</p>
 </section>
@@ -232,7 +232,8 @@ async function loadStats(){
  scans=$('officeF').value?data.filter(s=>s.office===$('officeF').value):data;
  const n=scans.length,k=o=>scans.filter(s=>s.outcome===o).length,caught=scans.filter(s=>s.first_level&&s.first_level!=='ok').length;
  $('kpis').innerHTML=[['ตรวจทั้งหมด',n,'var(--ink)'],['ผ่านทันที',k('ok'),'var(--ok)'],['แก้แล้วผ่าน',k('fix'),'#a06c00'],['ปฏิเสธ',k('stop'),'var(--stop)'],
-  ['แก้ก่อนรับฝาก',n?Math.round(caught/n*100)+'%':'—','var(--blue)']].map(x=>`<div class="kpi"><b style="color:${x[2]}">${x[1]}</b><span>${x[0]}</span></div>`).join('');
+  ['แก้ก่อนรับฝาก',n?Math.round(caught/n*100)+'%':'—','var(--blue)'],
+  ...(()=>{const g=scans.filter(x=>x.verdict==='ok').length,b=scans.filter(x=>x.verdict==='bad').length;return [[`ผลถูกต้อง (ผู้ใช้ประเมิน ${g+b} ชิ้น)`,g+b?Math.round(g/(g+b)*100)+'%':'—','var(--ok)']]})()].map(x=>`<div class="kpi"><b style="color:${x[2]}">${x[1]}</b><span>${x[0]}</span></div>`).join('');
  const br=countBy(scans,s=>s.rule_ids||[]);table($('byRule'),['กฎ','ครั้ง'],br.map(([r,c])=>[ruleCell(r),c]),br[0]&&br[0][1]);
  const bc=countBy(scans,s=>s.country);table($('byCountry'),['ปลายทาง','ชิ้น'],bc.map(([r,c])=>[esc(r),c]),bc[0]&&bc[0][1]);
  const bo=countBy(scans,s=>s.office||'(ไม่ระบุ)');table($('byOffice'),['ที่ทำการ','ชิ้น'],bo.map(([r,c])=>[esc(r),c]),bo[0]&&bo[0][1]);
@@ -242,13 +243,13 @@ async function loadStats(){
 const LV={ok:'<span style="color:var(--ok)">เขียว</span>',warn:'<span style="color:#a06c00">เหลือง</span>',stop:'<span style="color:var(--stop)">แดง</span>'};
 const OC={ok:'ผ่านทันที',fix:'แก้แล้วผ่าน',stop:'ปฏิเสธ'},SRC={photo:'ถ่ายรูป',sample:'ตัวอย่าง',manual:'กรอกเอง'};
 function drawList(){const q=($('listQ').value||'').trim().toUpperCase();
- const rows=scans.filter(s=>!q||String(s.tracking||'').includes(q)||String(s.office||'').toUpperCase().includes(q));
+ const bad=$('listBad').checked;const rows=scans.filter(s=>(!bad||s.verdict==='bad')).filter(s=>!q||String(s.tracking||'').includes(q)||String(s.office||'').toUpperCase().includes(q));
  $('listN').textContent=`${rows.length} ชิ้น`+(rows.length>1000?' · แสดง 1,000 ล่าสุด':'');
- $('scanList').innerHTML='<tr><th>วันเวลา</th><th>ที่ทำการ</th><th>เลขพัสดุ</th><th>ปลายทาง</th><th>บริการ</th><th>ผลครั้งแรก</th><th>ผลสุดท้าย</th><th>กฎที่เจอ</th><th>วิธี</th></tr>'+
-  (rows.length?rows.slice(0,1000).map(s=>`<tr><td style="white-space:nowrap">${new Date(s.created_at).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td><td>${esc(s.office||'(ไม่ระบุ)')}</td><td style="font-family:monospace;white-space:nowrap"><b>${esc(s.tracking||'—')}</b></td><td>${esc(s.country||'')}</td><td>${esc(s.service||'')}</td><td>${LV[s.first_level]||''}</td><td>${OC[s.outcome]||esc(s.outcome||'')}</td><td class="muted">${(s.rule_ids||[]).map(r=>`<span title="${esc(ruleName(r))}" style="cursor:help;border-bottom:1px dotted #9aa3b8">${esc(r)}</span>`).join(' ')}</td><td class="muted">${SRC[s.source]||esc(s.source||'')}</td></tr>`).join(''):'<tr><td colspan="9" class="muted">ยังไม่มีข้อมูล</td></tr>')}
-$('listQ').addEventListener('input',drawList);
+ $('scanList').innerHTML='<tr><th>วันเวลา</th><th>ที่ทำการ</th><th>เลขพัสดุ</th><th>ปลายทาง</th><th>บริการ</th><th>ผลครั้งแรก</th><th>ผลสุดท้าย</th><th>กฎที่เจอ</th><th>วิธี</th><th>ผู้ใช้ประเมิน</th></tr>'+
+  (rows.length?rows.slice(0,1000).map(s=>`<tr><td style="white-space:nowrap">${new Date(s.created_at).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td><td>${esc(s.office||'(ไม่ระบุ)')}</td><td style="font-family:monospace;white-space:nowrap"><b>${esc(s.tracking||'—')}</b></td><td>${esc(s.country||'')}</td><td>${esc(s.service||'')}</td><td>${LV[s.first_level]||''}</td><td>${OC[s.outcome]||esc(s.outcome||'')}</td><td class="muted">${(s.rule_ids||[]).map(r=>`<span title="${esc(ruleName(r))}" style="cursor:help;border-bottom:1px dotted #9aa3b8">${esc(r)}</span>`).join(' ')}</td><td class="muted">${SRC[s.source]||esc(s.source||'')}</td><td>${s.verdict==='ok'?'👍 ถูก':s.verdict==='bad'?`<b style="color:var(--stop)">👎 ไม่ถูก</b><div class="muted" style="font-size:13px;max-width:280px">${esc([...(s.reasons||[]),s.note||''].filter(Boolean).join(' · '))}</div>`:'<span class="muted">—</span>'}</td></tr>`).join(''):'<tr><td colspan="10" class="muted">ยังไม่มีข้อมูล</td></tr>')}
+$('listQ').addEventListener('input',drawList);$('listBad').addEventListener('change',drawList);
 $('range').addEventListener('change',loadStats);$('officeF').addEventListener('change',loadStats);$('reload').addEventListener('click',loadStats);
-$('csv').addEventListener('click',()=>{const cols=['created_at','office','tracking','country','service','first_level','outcome','rule_ids','source'];
+$('csv').addEventListener('click',()=>{const cols=['created_at','office','tracking','verdict','note','country','service','first_level','outcome','rule_ids','source'];
  const q=v=>'"'+String(Array.isArray(v)?v.join(' '):v??'').replace(/"/g,'""')+'"';
  const csv='﻿'+cols.join(',')+'\n'+scans.map(s=>cols.map(c=>q(s[c])).join(',')).join('\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='smartlabel-scans.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)});

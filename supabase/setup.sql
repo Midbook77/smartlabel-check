@@ -264,3 +264,44 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.scan_list(timestamptz) from public, anon;
 grant execute on function public.scan_list(timestamptz) to authenticated;
+
+-- v1.8.5: pilot accuracy feedback (scan_feedback, scans.cid, scan_list with verdict)
+alter table public.scans add column if not exists cid uuid;
+create unique index if not exists scans_cid on public.scans (cid) where cid is not null;
+create table if not exists public.scan_feedback (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  cid uuid not null,
+  verdict text not null check (verdict in ('ok','bad')),
+  reasons text[] not null default '{}',
+  note text check (note is null or char_length(note) <= 500),
+  office text check (office is null or char_length(office) <= 80)
+);
+create index if not exists scan_feedback_cid on public.scan_feedback (cid);
+alter table public.scan_feedback enable row level security;
+create policy "feedback: anyone adds" on public.scan_feedback for insert to anon, authenticated with check (true);
+create policy "feedback: admin reads" on public.scan_feedback for select to authenticated using (private.is_admin());
+grant insert on public.scan_feedback to anon, authenticated;
+grant select on public.scan_feedback to authenticated;
+drop function if exists public.scan_list(timestamptz);
+create function public.scan_list(since timestamptz default null)
+returns table (id bigint, created_at timestamptz, office text, tracking text, country text, service text,
+               first_level text, outcome text, rule_ids text[], source text,
+               verdict text, reasons text[], note text)
+language sql stable security definer set search_path = public as $$
+  select s.id, s.created_at, s.office,
+         case when s.tracking is null then null
+              when private.is_admin() then s.tracking
+              when char_length(s.tracking) > 10 then left(s.tracking,6) || '•••' || right(s.tracking,4)
+              else left(s.tracking,2) || '•••' end,
+         s.country, s.service, s.first_level, s.outcome, s.rule_ids, s.source,
+         f.verdict, f.reasons, f.note
+  from public.scans s
+  left join lateral (select verdict, reasons, note from public.scan_feedback fb
+                     where s.cid is not null and fb.cid = s.cid order by fb.created_at desc limit 1) f on true
+  where private.can_view() and (since is null or s.created_at >= since)
+  order by s.created_at desc
+  limit 10000;
+$$;
+revoke execute on function public.scan_list(timestamptz) from public, anon;
+grant execute on function public.scan_list(timestamptz) to authenticated;

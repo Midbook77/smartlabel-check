@@ -116,6 +116,7 @@ input,select{font:inherit;font-size:16px;min-height:46px;border-radius:10px;bord
 .err{color:var(--stop);font-size:14px;min-height:20px}
 body.out .tabs,body.out .demo{display:none}
 .offc{border:2px solid #d71920;background:#fff5f5;border-radius:12px;padding:12px;margin-bottom:12px;display:flex;flex-direction:column;gap:6px}.offc small{color:var(--soft)}.offc .r{display:flex;gap:8px}.offc input{flex:1;min-width:0;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px}#who{cursor:pointer}
+.fb{border:1px solid var(--line);background:#f5f8ff;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:14.5px}.fbq{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap}.fbb{display:flex;gap:6px;align-items:center}.fbb .btn{padding:6px 12px;font-size:14px}.fbx{border:0;background:none;font-size:22px;color:var(--soft);cursor:pointer;padding:0 4px}#fbForm{display:flex;flex-direction:column;gap:8px;margin-top:10px}#fbForm[hidden]{display:none}.fbchips,#fbPick{display:flex;flex-wrap:wrap;gap:6px}.fbchips label,#fbPick label{border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:13.5px;background:#fff;display:flex;gap:5px;align-items:center}#fb input[type=checkbox]{width:18px;height:18px;min-width:18px;margin:0;flex:none}.fbchips label,#fbPick label{white-space:nowrap}#fbNote{font:inherit;padding:8px;border:1px solid var(--line);border-radius:10px;resize:vertical}
 .todohint{display:block;font-weight:400;font-size:12.5px;color:var(--soft);margin-top:2px}.cats{flex-wrap:wrap;gap:6px!important}.cats .btn{padding:7px 12px;font-size:14px}
 .seen{margin-top:4px;font-size:13px;color:#1e7b3c;font-weight:600}
 .acct{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px;display:flex;flex-direction:column;gap:8px}
@@ -199,8 +200,10 @@ body.out .tabs,body.out .demo{display:none}
 
 <!-- Scan -->
 <section class="screen on" id="s-scan" aria-label="สแกน">
-<div class="offc" id="offc" hidden><b>ตั้งชื่อที่ทำการของเครื่องนี้ก่อนเริ่มใช้</b><small>ใส่ครั้งเดียว แอปจำไว้ให้ · ใช้แยกสถิติของแต่ละที่ทำการ</small>
-<div class="r"><input id="office2" maxlength="80" placeholder="เช่น 10210 ปณ.หลักสี่ เคาน์เตอร์ 1" aria-label="ชื่อที่ทำการ"><button class="btn red" id="saveOffice2">บันทึก</button></div></div>
+<div class="offc" id="offc" hidden><b>ใส่ชื่อที่ทำการและชื่อผู้ใช้ก่อนเริ่มใช้</b><small>ใส่ครั้งเดียว แอปจำไว้ให้ · ใช้แยกสถิติของแต่ละที่ทำการและผู้ทดลอง</small>
+<div class="r"><input id="office2" maxlength="80" placeholder="เช่น 10210 ปณ.หลักสี่ · สมชาย" aria-label="ชื่อที่ทำการและผู้ใช้"><button class="btn red" id="saveOffice2">บันทึก</button></div></div>
+<div class="fb" id="fb" hidden><div class="fbq"><span id="fbQ"></span><span class="fbb"><button class="btn" type="button" id="fbOk">👍 ถูก</button><button class="btn" type="button" id="fbBad">👎 ไม่ถูก</button><button class="fbx" type="button" id="fbX" aria-label="ไม่ตอบ">×</button></span></div>
+<div id="fbForm" hidden><div id="fbPick"></div><div class="fbchips" id="fbChips"></div><textarea id="fbNote" maxlength="500" rows="2" placeholder="ผิดตรงไหน (พิมพ์เอง) เช่น อ่านประเทศผิด เป็น JP แต่จริงคือ US"></textarea><button class="btn blue" type="button" id="fbSend">ส่ง</button></div></div>
 <div class="pend" id="pend" role="status"><div id="pendTxt"></div><button class="btn blue" id="resume">ดูผลต่อ</button><button class="btn" id="cancelCur">ยกเลิกชิ้นนี้</button></div>
 <button class="multi" id="startBatch" type="button"><span class="mi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1a3a8f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="13" height="13" rx="2"/><path d="M8 4h11a2 2 0 0 1 2 2v11"/></svg></span><span><b id="multiT">รับฝากหลายชิ้น</b></span></button>
 <div class="vf" id="vf">
@@ -253,7 +256,7 @@ body.out .tabs,body.out .demo{display:none}
 
 <!-- Rules -->
 <section class="screen" id="s-rules" aria-label="กฎ">
-<div class="acct"><label class="f">ที่ทำการ / เคาน์เตอร์ของเครื่องนี้ (ใช้แยกสถิติ)<input id="office" maxlength="80" placeholder="เช่น ปณ.หลักสี่ เคาน์เตอร์ 2"></label>
+<div class="acct"><label class="f">ที่ทำการ · ชื่อผู้ใช้ของเครื่องนี้ (ใช้แยกสถิติ)<input id="office" maxlength="80" placeholder="เช่น 10210 ปณ.หลักสี่ · สมชาย"></label>
 <div class="r"><button class="btn blue" id="saveOffice">บันทึกชื่อ</button><a class="btn" href="admin.html">หน้าผู้ดูแล</a></div></div>
 <div class="sec" style="margin-top:4px" id="rulesHead">ตารางกฎ · ผู้ดูแล: ฝ่ายบริการธุรกิจระหว่างประเทศ</div>
 <div class="sec">บันทึกสั่งการที่ใช้</div><div class="memos" id="memos"></div>
@@ -309,7 +312,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.8.4';
+const APP_VER='1.8.5';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -451,6 +454,20 @@ function cn22Item(x,d){const on=done.has('CN22'),cn=CATS.find(c=>c[0]===d.cat);
  const btns=(d.catSeen&&!on?`<button class="btn blue" type="button" data-cat="ok">✓ ถูกต้อง</button>`:'')+
   CATS.filter(c=>!(d.catSeen&&!on&&c[0]===d.cat)).map(c=>`<button class="btn${on&&c[0]===d.cat?' blue':''}" type="button" data-cat="${c[0]}" title="${c[2]}">${c[1]}</button>`).join('');
  return `<li class="${on?'done':'l-warn'}"><span class="ico" style="background:${on?'var(--ok)':'#c98a00'}">${on?'✓':'?'}</span><div><div class="t">${esc(head)}</div><div class="acts cats">${btns}</div>${more(x)}</div></li>`}
+/* pilot feedback: after a parcel (or a batch) is saved, ask once, without blocking the next scan, whether the result was right */
+const FB_REASONS=['อ่านเลขพัสดุ/ข้อมูลผิด','ประเทศหรือบริการผิด','เตือนเกินจำเป็น','ควรเตือนแต่ไม่เตือน'];let fbAsk=null;
+function askFb(items){fbAsk=items&&items.length?items:null;$('fb').hidden=!fbAsk;$('fbForm').hidden=true;if(!fbAsk)return;
+ $('fbQ').textContent=fbAsk.length>1?`ผลตรวจชุดนี้ (${fbAsk.length} ชิ้น) ถูกต้องไหม`:`ผลตรวจ ${fbAsk[0].trk||'ชิ้นล่าสุด'} ถูกต้องไหม`}
+function sendFb(list){list.forEach(r=>pending.push({_fb:true,office:me.office||null,reasons:[],note:null,...r}));savePending();flushScans();askFb(null);toast('ขอบคุณ บันทึกความเห็นแล้ว')}
+$('fbX').addEventListener('click',()=>askFb(null));
+$('fbOk').addEventListener('click',()=>{if(fbAsk)sendFb(fbAsk.map(i=>({cid:i.cid,verdict:'ok'})))});
+$('fbBad').addEventListener('click',()=>{if(!fbAsk)return;$('fbForm').hidden=false;$('fbNote').value='';
+ $('fbChips').innerHTML=FB_REASONS.map(r=>`<label><input type="checkbox" value="${esc(r)}">${esc(r)}</label>`).join('');
+ $('fbPick').innerHTML=fbAsk.length>1?'<small style="width:100%;color:var(--soft)">ชิ้นไหนผิด</small>'+fbAsk.map((i,n)=>`<label><input type="checkbox" data-n="${n}">${esc(i.trk||'ชิ้นที่ '+(n+1))}</label>`).join(''):''});
+$('fbSend').addEventListener('click',()=>{if(!fbAsk)return;const reasons=[...$('fbChips').querySelectorAll('input:checked')].map(x=>x.value),note=$('fbNote').value.trim().slice(0,500)||null;
+ const picked=fbAsk.length>1?new Set([...$('fbPick').querySelectorAll('input:checked')].map(x=>+x.dataset.n)):new Set([0]);
+ if(!picked.size){toast('เลือกชิ้นที่ผิดก่อน');return}if(!reasons.length&&!note){toast('เลือกเหตุผลหรือพิมพ์ว่าผิดตรงไหน');return}
+ sendFb(fbAsk.map((i,n)=>picked.has(n)?{cid:i.cid,verdict:'bad',reasons,note}:{cid:i.cid,verdict:'ok'}))});
 function seenMark(x,d){const t=String(x.t||'').toUpperCase(),raw=String(d.raw||'').toUpperCase().replace(/[^A-Z]+/g,' ');
  const hit=(/CONTENT\s*CHECK/.test(t)&&/CONTENT ?CHECK/.test(raw))||(/KNOWN\s*CUSTOMER/.test(t)&&/KNOWN ?CUSTOMER/.test(raw));
  return hit?'<div class="seen">✓ ระบบเห็นข้อความนี้บนพัสดุแล้ว ตรวจแล้วติ๊กได้เลย</div>':''}
@@ -482,7 +499,7 @@ $('done').addEventListener('click',()=>{if(bItem){leaveItem();return}finish(cur.
 function finish(k){
  if(bItem){if(k==='stop')bItem.rejected=true;leaveItem();toast(k==='stop'?'แยกชิ้นนี้ออก: ปฏิเสธรับฝาก':'');return}
  const keep=shot;shot=null;addHist(cur,done,k,keep);
- logScan({office:me.office||'',tracking:trkOf(cur),country:cur.c,service:cur.s,first_level:cur.firstLv||null,outcome:k,rule_ids:cur.firstIds||[],source:cur.via||'manual'});
+ const cid=logScan({office:me.office||'',tracking:trkOf(cur),country:cur.c,service:cur.s,first_level:cur.firstLv||null,outcome:k,rule_ids:cur.firstIds||[],source:cur.via||'manual'});askFb([{cid,trk:cur.trk||''}]);
  toast(k==='stop'?'บันทึก: ปฏิเสธรับฝาก':'บันทึก: รับฝากแล้ว '+(cur.trk||''));
  clearCur();drawStats();go('scan');
 }
@@ -747,9 +764,9 @@ function leaveItem(silent){const it=bItem;if(!it)return;it.p=cur;it.done=new Set
  drawBatch();if(!silent)go('batch')}
 function cancelBatch(){if(!batch)return;batch.items.forEach(i=>URL.revokeObjectURL(i.url));batch=null;bItem=null;cur=null;done.clear();OPEN.clear();shot=null;resetVf();drawPend();
  $('multiT').textContent='รับฝากหลายชิ้น';go('scan');toast('ยกเลิกชุดนี้แล้ว')}
-function acceptBatch(){let a=0,r=0;batch.items.forEach(it=>{const d=it.p;if(!d)return;const k=it.rejected?'stop':(d.firstLv==='ok'?'ok':'fix');it.rejected?r++:a++;
+function acceptBatch(){let a=0,r=0;const fbItems=[];batch.items.forEach(it=>{const d=it.p;if(!d)return;const k=it.rejected?'stop':(d.firstLv==='ok'?'ok':'fix');it.rejected?r++:a++;
   addHist(d,it.done,k,it.url);it.kept=true;
-  logScan({office:me.office||'',tracking:trkOf(d),country:d.c,service:d.s,first_level:d.firstLv||null,outcome:k,rule_ids:d.firstIds||[],source:'photo'})});
+  fbItems.push({cid:logScan({office:me.office||'',tracking:trkOf(d),country:d.c,service:d.s,first_level:d.firstLv||null,outcome:k,rule_ids:d.firstIds||[],source:'photo'}),trk:d.trk||''})});askFb(fbItems);
  save();batch.items.forEach(i=>{if(!i.kept)URL.revokeObjectURL(i.url)});batch=null;bItem=null;$('multiT').textContent='รับฝากหลายชิ้น';drawStats();drawPend();go('scan');
  toast(`บันทึกแล้ว: รับฝาก ${a} ชิ้น`+(r?` · ปฏิเสธ ${r} ชิ้น`:''))}
 const sheetGone=()=>{if(bItem&&!$('s-result').classList.contains('on'))leaveItem(true)};
@@ -832,11 +849,13 @@ async function loadRules(){
 let pending=[];try{pending=JSON.parse(localStorage.getItem('slc_pending')||'[]')}catch(e){pending=[]}
 const savePending=()=>{try{localStorage.setItem('slc_pending',JSON.stringify(pending.slice(-500)))}catch(e){}};
 let flushing=false;
-async function flushScans(){if(!sb||!pending.length||flushing)return;flushing=true;const rows=pending.slice();
- let ok=false;try{const {error}=await sb.from('scans').insert(rows);if(!error){ok=true;pending=pending.slice(rows.length);savePending()}}finally{flushing=false}
+async function flushScans(){if(!sb||!pending.length||flushing)return;flushing=true;const rows=pending.slice(),sc=rows.filter(r=>!r._fb),fb=rows.filter(r=>r._fb).map(({_fb,...r})=>r);
+ let ok=false;try{let e1=null,e2=null;if(sc.length)({error:e1}=await sb.from('scans').insert(sc));if(!e1&&fb.length)({error:e2}=await sb.from('scan_feedback').insert(fb));
+  if(!e1&&!e2){ok=true;pending=pending.slice(rows.length);savePending()}}finally{flushing=false}
  if(ok&&pending.length)flushScans()}
 const trkOf=p=>{const t=String((p&&p.trk)||'').replace(/\s/g,'').toUpperCase();return /^[A-Z0-9]{8,20}$/.test(t)?t:null};
-function logScan(row){pending.push(row);savePending();flushScans()}
+const newCid=()=>{try{return crypto.randomUUID()}catch(e){return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16)})}};
+function logScan(row){row.cid=row.cid||newCid();pending.push(row);savePending();flushScans();return row.cid}
 const me={get office(){return office}};
 drawOffice();drawStats();loadRules().then(flushScans);
 /* Android app: look for a newer APK on the GitHub release and offer it (the website updates itself, so only the app checks) */
