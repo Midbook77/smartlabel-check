@@ -312,7 +312,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.8.6';
+const APP_VER='1.8.7';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -350,7 +350,9 @@ const onlyVague=(items,l)=>{const s=' '+items+' ';if(!has(s,l).length)return fal
 const squash=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const W=(t,r,fix)=>({lv:'warn',t,r,fix}),S=(t,r)=>({lv:'stop',t,r}),O=(t,r)=>({lv:'ok',t,r});
 const CATN={gift:'Gift',merch:'Merchandise',doc:'Documents',sample:'Sample',other:'Other'};
-const expand=l=>(l||[]).flatMap(x=>x==='EU'?EU:[x]);
+/* EU outermost regions as D-Post Inter lists them (Azores, Canary, French Guiana, Guadeloupe, Madeira, Martinique, Mayotte, Reunion): part of the EU, so PID and D-Post Inter apply (memo 3247) */
+const EUT=['AC','CP','GF','GP','MI','MQ','YT','RE'];
+const expand=l=>(l||[]).flatMap(x=>x==='EU'?EU:x==='EUT'?EUT:[x]);
 /* a rule for 'US' also covers Hawaii, Alaska, Guam, Puerto Rico, APO/FPO… as D-Post Inter codes them */
 const inC=(l,c)=>{const e=expand(l);return e.includes(c)||(USF.includes(c)&&e.includes('US'))};
 /* Rules come from the database (table public.rules). Each row is read the same way:
@@ -369,7 +371,10 @@ function runRule(r,d){
  if(L(r.label_keywords).length){const raw=' '+String(d.raw||'').toUpperCase().replace(/\s+/g,' ')+' ';
   const lk=has(raw,r.label_keywords.map(k=>String(k).toUpperCase()));if(!lk.length)return null;kw=kw.concat(lk)}
  let reason=(r.reason||'').replace('{kw}',kw.join(', '));
- const out=t=>r.level==='stop'?S(t,reason):r.level==='info'?{lv:'info',t,r:reason}:W(t,reason,r.fix||'tick');
+ /* a rule with a start date is only a blue heads-up before that day, then takes its real level */
+ const lvl=r.starts_on&&r.level_on_start?(todayISO()>=r.starts_on?r.level_on_start:'info'):r.level;
+ if(r.starts_on&&todayISO()<r.starts_on)return {lv:'info',t:r.title,r:reason};
+ const out=t=>lvl==='stop'?S(t,reason):lvl==='info'?{lv:'info',t,r:reason}:W(t,reason,r.fix||'tick');
  if(r.require_text){
   if(d.raw&&squash(d.raw).includes(squash(r.require_text)))return r.ok_text?O(r.ok_text,'ระบบอ่านเจอในรูป · พนักงานตรวจว่าเป็นข้อความพิมพ์ ไม่ใช่เขียนมือ'):null;
   if(!d.raw)reason+=' · กรอกข้อมูลเอง ระบบตรวจจากรูปไม่ได้ ให้ดูที่ใบรับฝาก';else reason+=' · ระบบไม่พบข้อความนี้ในรูป';
@@ -415,8 +420,10 @@ function assess(d,doneSet){const res=evalp(d);
    add({lv:'stop',id:'LA_LI',t:'ปลายทางดินแดนสหรัฐฯ (Hawaii, Alaska, Guam, Puerto Rico ฯลฯ) หรือฐานทัพ APO/FPO ต้องใช้อักษร LI ไม่ใช่ LA',r:'เลขพัสดุนี้ขึ้นต้น LA · 4PL ส่งคืนกรณีนี้ทุกชิ้น ให้ลูกค้าออกเลขใหม่ใน D-Post Inter เป็นหมวด LI'});
   if(d.s==='EPACKET_DDP'&&/IOSS/.test(R)){const m=R.match(/IOSS[^A-Z0-9]{0,8}([A-Z0-9]{4,16})/);if(!m||!/^IM\d{10}$/.test(m[1]))
    add({lv:'stop',id:'IOSS_FMT',t:'เลข IOSS ผิดรูปแบบ: ต้องเป็น IM ตามด้วยตัวเลข 10 หลัก',r:(m?'ระบบอ่านได้ '+m[1]+' · ':'')+'4PL ส่งคืนเพราะ IOSS ผิดรูปแบบ 154 ชิ้นใน ต.ค.–พ.ย. 2569 ให้ลูกค้าแก้ใน D-Post Inter'})}
-  if(d.src==='photo'&&ep&&R.trim()&&!/D\s?-?\s?POST/.test(R))
-   add({lv:'warn',fix:'tick',id:'DPOST',t:'ตรวจว่าจ่าหน้าพิมพ์จาก D-Post Inter',r:'ระบบไม่เห็นคำว่า D-Post Inter บนจ่าหน้า · ePacket ต้องจัดทำจ่าหน้าผ่าน D-Post Inter เท่านั้น ถ้าไม่ใช่ 4PL จะส่งคืน'});
+  /* Friday Talk 11 Dec 2569: goods to EU 27 + its territories (PID) and to the US group (duties paid in advance) need a D-Post Inter label on every service; documents and other destinations may still use paper forms */
+  const dpReq=ep||(d.cat!=='doc'&&(EU.includes(d.c)||EUT.includes(d.c)||USF.includes(d.c)));
+  if(d.src==='photo'&&dpReq&&R.trim()&&!/D\s?-?\s?POST/.test(R))
+   add({lv:'warn',fix:'tick',id:'DPOST',memo:ep?'Y4PL':'F1211',t:'ตรวจว่าจ่าหน้าพิมพ์จาก D-Post Inter',r:'ระบบไม่เห็นคำว่า D-Post Inter บนจ่าหน้า · '+(ep?'ePacket ต้องจัดทำจ่าหน้าผ่าน D-Post Inter เท่านั้น ถ้าไม่ใช่ 4PL จะส่งคืน':'สิ่งของไป EU ดินแดนในเครือ EU และสหรัฐฯ ต้องจัดทำจ่าหน้าผ่าน D-Post Inter ทุกบริการ ใช้แบบพิมพ์ (ป.256, ป.180, CN22) ไม่ได้')});
   if(ep&&String(d.items||'').trim().length>50)
    add({lv:'warn',fix:'data',id:'DESC50',t:'คำสำแดงยาวเกิน 50 ตัวอักษร: ย่อชื่อสิ่งของให้สั้นลง',r:'ตอนนี้ยาว '+String(d.items).trim().length+' ตัวอักษร · 4PL ส่งคืนคำสำแดงที่ยาวเกิน 50 ตัวอักษร'})}
  const open=res.filter(x=>x.lv==='stop'||(x.lv==='warn'&&!doneSet.has(x.id))),stop=res.some(x=>x.lv==='stop');
@@ -854,6 +861,7 @@ async function flushScans(){if(!sb||!pending.length||flushing)return;flushing=tr
   if(!e1&&!e2){ok=true;pending=pending.slice(rows.length);savePending()}}finally{flushing=false}
  if(ok&&pending.length)flushScans()}
 /* weights are kept in kg inside (rules use kg); staff see and type grams */
+function todayISO(){const d=new Date(Date.now()+7*3600e3);return d.toISOString().slice(0,10)}
 function gram(kg){return Math.round(+kg*1000).toLocaleString('en-US')}
 const trkOf=p=>{const t=String((p&&p.trk)||'').replace(/\s/g,'').toUpperCase();return /^[A-Z0-9]{8,20}$/.test(t)?t:null};
 const newCid=()=>{try{return crypto.randomUUID()}catch(e){return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16)})}};

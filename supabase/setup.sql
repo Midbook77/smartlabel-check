@@ -305,3 +305,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.scan_list(timestamptz) from public, anon;
 grant execute on function public.scan_list(timestamptz) to authenticated;
+
+-- v1.8.7: rules that start on a date (blue heads-up before, real level from that day)
+alter table public.rules add column if not exists starts_on date;
+alter table public.rules add column if not exists level_on_start text check (level_on_start is null or level_on_start in ('stop','warn','info'));
