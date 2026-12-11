@@ -283,7 +283,7 @@ body.out .tabs,body.out .demo{display:none}
 <label class="f">มูลค่า<input id="value" type="number" min="0" step="0.01" inputmode="decimal"></label>
 <label class="f">สกุลเงิน<select id="currency"><option>USD</option><option>EUR</option><option>THB</option></select></label>
 <label class="f">Origin<input id="origin" maxlength="2" placeholder="TH"></label>
-<label class="f">น้ำหนัก (กก.)<input id="weight" type="number" min="0" step="0.001" inputmode="decimal" placeholder="เช่น 0.5"></label>
+<label class="f">น้ำหนัก (กรัม)<input id="weight" type="number" min="0" step="1" inputmode="numeric" placeholder="เช่น 500"></label>
 <label class="f">ประเภท<select id="category"><option value="gift">Gift</option><option value="merch">Merchandise</option><option value="doc">Documents</option><option value="sample">Sample</option><option value="other">Other</option></select></label>
 <label class="chk w"><input type="checkbox" id="company">ผู้รับเป็นบริษัทหรือร้านค้า</label>
 </div>
@@ -312,7 +312,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.8.5';
+const APP_VER='1.8.6';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -380,13 +380,13 @@ function runRule(r,d){
  if(r.forbid_company&&d.co)p.push('ผู้รับเป็นบริษัทหรือร้านค้า');
  if(r.require_currency&&d.cur!==r.require_currency)p.push('สกุลเงินต้องเป็น '+r.require_currency);
  if(r.max_value!=null&&(!r.max_value_currency||d.cur===r.max_value_currency)&&d.v>+r.max_value)p.push(`มูลค่า ${d.v} ${d.cur} เกิน ${r.max_value}${r.max_value_currency?' '+r.max_value_currency:''}`);
- if(r.max_weight!=null&&d.w>+r.max_weight)p.push(`น้ำหนัก ${d.w} กก. เกิน ${r.max_weight} กก.`);
+ if(r.max_weight!=null&&d.w>+r.max_weight)p.push(`น้ำหนัก ${gram(d.w)} กรัม เกิน ${gram(r.max_weight)} กรัม`);
  if(r.require_category&&d.cat!==r.require_category)p.push('ประเภทไม่ใช่ '+(CATN[r.require_category]||r.require_category));
  if(r.require_value_gt0&&!(d.v>0))p.push('มูลค่าเป็น 0');
  /* origin: a reminder only (blue, nothing to tick), as the counter asked */
  const oi=r.require_origin&&d.o!==r.require_origin?{lv:'info',id:r.id,memo:r.memo_id,t:(d.o?'origin บนจ่าหน้าเป็น '+d.o+': ':'ตรวจ origin บนจ่าหน้า: ')+'ต้องเป็น '+r.require_origin,r:reason}:null;
  if(!p.length&&oi)return oi;
- if(!p.length){if(r.max_weight!=null&&!(d.w>0))return W('กรอกน้ำหนักเพื่อตรวจเพดาน '+r.max_weight+' กก.',reason,'data');return r.ok_text?O(r.ok_text):null}
+ if(!p.length){if(r.max_weight!=null&&!(d.w>0))return W('กรอกน้ำหนัก (กรัม) เพื่อตรวจเพดาน '+gram(r.max_weight)+' กรัม',reason,'data');return r.ok_text?O(r.ok_text):null}
  return out(r.title+': '+p.join(' · '))}
 
 /* ---------- state ---------- */
@@ -431,7 +431,7 @@ function drawResult(){
  if(noRules&&lv==='warn'&&!open.length)H[0]='ยังตรวจไม่ครบ',H[1]='รอโหลดตารางกฎก่อน';
  $('banner').className='banner b-'+lv;
  $('banner').innerHTML=`<h2>${H[0]}</h2><p>${H[1]}</p>`;
- $('parcel').innerHTML=`<div class="p1"><b>${esc(d.trk||'ไม่มีเลขพัสดุ')}</b><span><span class="cc">${esc(d.c||'?')}</span>${esc(NAME[d.c]||'—')} · ${esc(SVC[d.s]||'—')}</span></div><button class="more" type="button" data-more="parcel">${OPEN.has('parcel')?'ย่อ':'ข้อมูลทั้งหมด'}</button><div class="pgrid mx" ${OPEN.has('parcel')?'':'hidden'}><b>บริการ</b><span>${esc(SVC[d.s]||'—')}${d.s&&svcFromTrk(d.trk)===d.s?' <small style="color:var(--soft)">(จากเลขพัสดุ)</small>':''}</span><b>สิ่งของ</b><span>${esc(d.items||'—')}${d.hs?' · HS '+esc(d.hs):''}</span><b>มูลค่า</b><span>${isNaN(d.v)?'—':esc(d.v)+' '+esc(d.cur)} · origin ${esc(d.o||'—')}</span><b>น้ำหนัก</b><span>${d.w>0?esc(d.w)+' กก.':'—'}</span></div>`;
+ $('parcel').innerHTML=`<div class="p1"><b>${esc(d.trk||'ไม่มีเลขพัสดุ')}</b><span><span class="cc">${esc(d.c||'?')}</span>${esc(NAME[d.c]||'—')} · ${esc(SVC[d.s]||'—')}</span></div><button class="more" type="button" data-more="parcel">${OPEN.has('parcel')?'ย่อ':'ข้อมูลทั้งหมด'}</button><div class="pgrid mx" ${OPEN.has('parcel')?'':'hidden'}><b>บริการ</b><span>${esc(SVC[d.s]||'—')}${d.s&&svcFromTrk(d.trk)===d.s?' <small style="color:var(--soft)">(จากเลขพัสดุ)</small>':''}</span><b>สิ่งของ</b><span>${esc(d.items||'—')}${d.hs?' · HS '+esc(d.hs):''}</span><b>มูลค่า</b><span>${isNaN(d.v)?'—':esc(d.v)+' '+esc(d.cur)} · origin ${esc(d.o||'—')}</span><b>น้ำหนัก</b><span>${d.w>0?esc(gram(d.w))+' กรัม':'—'}</span></div>`;
  const bad=res.filter(x=>x.lv==='stop'||x.lv==='warn'),good=res.filter(x=>x.lv==='ok'),info=res.filter(x=>x.lv==='info');
  $('todoHead').innerHTML=noRules?'สิ่งที่ต้องทำก่อนรับฝาก':bad.length?'สิ่งที่ต้องทำก่อนรับฝาก'+(bad.some(x=>x.lv==='warn'&&x.fix!=='data')?'<small class="todohint">ติ๊ก ☑ เมื่อตรวจหรือทำข้อนั้นแล้ว</small>':''):'ไม่มีรายการที่ต้องแก้';
  $('todo').innerHTML=bad.map(x=>{
@@ -528,7 +528,7 @@ let hUrl=null;
 function openHist(i){const h=hist[i];if(!h)return;
  $('hWhen').textContent=(h.d?thd(ld(h.d))+' · ':'')+h.t+' น.';$('hTitle').textContent=h.trk;
  $('hTag').innerHTML=`<span class="tag ${HL[h.k][1]}">${HL[h.k][0]}</span>`;
- $('hMeta').innerHTML=`<dt>ปลายทาง</dt><dd>${esc(NAME[h.c]||h.c||'—')}</dd><dt>บริการ</dt><dd>${esc(SVC[h.s]||h.s||'—')}</dd>`+(h.items!==undefined?`<dt>สิ่งของ</dt><dd>${esc(h.items||'—')}${h.hs?' · HS '+esc(h.hs):''}</dd><dt>มูลค่า</dt><dd>${h.v==null||isNaN(h.v)?'—':esc(h.v)+' '+esc(h.cur)} · origin ${esc(h.o||'—')}</dd><dt>น้ำหนัก</dt><dd>${h.w>0?esc(h.w)+' กก.':'—'}</dd>`:'');
+ $('hMeta').innerHTML=`<dt>ปลายทาง</dt><dd>${esc(NAME[h.c]||h.c||'—')}</dd><dt>บริการ</dt><dd>${esc(SVC[h.s]||h.s||'—')}</dd>`+(h.items!==undefined?`<dt>สิ่งของ</dt><dd>${esc(h.items||'—')}${h.hs?' · HS '+esc(h.hs):''}</dd><dt>มูลค่า</dt><dd>${h.v==null||isNaN(h.v)?'—':esc(h.v)+' '+esc(h.cur)} · origin ${esc(h.o||'—')}</dd><dt>น้ำหนัก</dt><dd>${h.w>0?esc(gram(h.w))+' กรัม':'—'}</dd>`:'');
  $('hIss').innerHTML=h.iss?(h.iss.length?h.iss.map(x=>`<li class="${x.lv==='stop'?'s':x.lv==='ok'?'o':'w'}">${x.lv==='stop'?'หยุด: ':x.lv==='ok'?'✓ ':''}${esc(x.t)}${x.lv==='warn'?(x.did?' <small>· ทำแล้ว</small>':''):''}${memoLink(x.memo)}</li>`).join(''):'<li class="o">ไม่พบเงื่อนไขพิเศษ</li>'):'<li>ไม่มีรายละเอียด (บันทึกก่อนแอปเวอร์ชันนี้)</li>';
  if(hUrl){URL.revokeObjectURL(hUrl);hUrl=null}$('hShot').hidden=true;$('hNoShot').hidden=!!h.pic;
  if(h.pic)idbDo('readonly',st=>st.get(h.id)).then(b=>{if(!b){$('hNoShot').hidden=false;return}hUrl=URL.createObjectURL(b);$('hImg').src=hUrl;$('hShot').hidden=false}).catch(()=>{$('hNoShot').hidden=false});
@@ -564,7 +564,7 @@ $('service').innerHTML='<option value="">— เลือก —</option>'+SERVI
 const F=['trk','country','service','items','value','currency','origin','category'];
 function openSheet(note){const d=cur||{};$('shNote').textContent=note||'ตรวจสิ่งที่ระบบอ่านได้ แก้ถ้าไม่ถูกต้อง';
  $('trk').value=d.trk||'';$('country').value=d.c||'';$('service').value=d.s||'';$('items').value=d.items||'';$('value').value=isNaN(d.v)?'':d.v;
- $('currency').value=d.cur||'USD';$('origin').value=d.o||'';$('weight').value=d.w>0?d.w:'';$('category').value=d.cat||'gift';$('company').checked=!!d.co;$('shRaw').hidden=!d.raw;$('shRaw').open=false;$('shRawT').textContent=(d.raw||'').trim();$('sheet').classList.add('on');$('country').focus()}
+ $('currency').value=d.cur||'USD';$('origin').value=d.o||'';$('weight').value=d.w>0?Math.round(d.w*1000):'';$('category').value=d.cat||'gift';$('company').checked=!!d.co;$('shRaw').hidden=!d.raw;$('shRaw').open=false;$('shRawT').textContent=(d.raw||'').trim();$('sheet').classList.add('on');$('country').focus()}
 const closeSheet=()=>$('sheet').classList.remove('on');
 $('trk').addEventListener('input',()=>{const s=svcFromTrk($('trk').value);if(s&&(!$('service').value||$('service').dataset.auto==='1')){$('service').value=s;$('service').dataset.auto='1';
  $('shNote').textContent=`เลือกบริการให้จากเลขพัสดุ: ${$('trk').value.trim().slice(0,2).toUpperCase()} = ${SVC[s]}`}});
@@ -574,7 +574,7 @@ $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('zoom').classList.contains('on'))$('zoom').classList.remove('on');else if($('msheet').classList.contains('on'))$('msheet').classList.remove('on');else if($('hsheet').classList.contains('on'))$('hsheet').classList.remove('on');else closeSheet()});
 $('shOk').addEventListener('click',()=>{
  const d={trk:$('trk').value.trim().toUpperCase(),c:$('country').value,s:$('service').value,items:$('items').value.trim().toUpperCase(),v:parseFloat($('value').value),
-  cur:$('currency').value,o:$('origin').value.trim().toUpperCase(),cat:$('category').value,co:$('company').checked,w:parseFloat($('weight').value)};
+  cur:$('currency').value,o:$('origin').value.trim().toUpperCase(),cat:$('category').value,co:$('company').checked,w:parseFloat($('weight').value)/1000};
  if(!d.c||!d.s){$('shNote').textContent='กรุณาเลือกประเทศปลายทางและบริการ';return}
  d.it=' '+d.items+' ';const first=cur&&cur.firstLv,ids=cur&&cur.firstIds;d.via=(cur&&cur.via)||(shot?'photo':'manual');if(cur){d.src=cur.src;d.hs=cur.hs;d.raw=cur.raw||''}else if(shot)d.src='photo';cur=d;if(first){cur.firstLv=first;cur.firstIds=ids}closeSheet();drawResult();go('result')});
 $('manual').addEventListener('click',()=>{cur=null;done.clear();OPEN.clear();setShot(null);drawPend();openSheet('กรอกข้อมูลจากจ่าหน้า')});
@@ -853,6 +853,8 @@ async function flushScans(){if(!sb||!pending.length||flushing)return;flushing=tr
  let ok=false;try{let e1=null,e2=null;if(sc.length)({error:e1}=await sb.from('scans').insert(sc));if(!e1&&fb.length)({error:e2}=await sb.from('scan_feedback').insert(fb));
   if(!e1&&!e2){ok=true;pending=pending.slice(rows.length);savePending()}}finally{flushing=false}
  if(ok&&pending.length)flushScans()}
+/* weights are kept in kg inside (rules use kg); staff see and type grams */
+function gram(kg){return Math.round(+kg*1000).toLocaleString('en-US')}
 const trkOf=p=>{const t=String((p&&p.trk)||'').replace(/\s/g,'').toUpperCase();return /^[A-Z0-9]{8,20}$/.test(t)?t:null};
 const newCid=()=>{try{return crypto.randomUUID()}catch(e){return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16)})}};
 function logScan(row){row.cid=row.cid||newCid();pending.push(row);savePending();flushScans();return row.cid}
