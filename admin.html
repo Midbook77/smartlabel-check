@@ -225,7 +225,7 @@ function table(el,head,rows,max){
 const countBy=(arr,f)=>{const m=new Map();arr.forEach(x=>[].concat(f(x)).forEach(k=>{if(k)m.set(k,(m.get(k)||0)+1)}));return[...m].sort((a,b)=>b[1]-a[1])};
 const BUILTIN={CN22:'ตรวจช่องที่ติ๊กบน CN22 ให้ตรงกับสิ่งของ (Gift / Merchandise / Documents ฯลฯ)',DPOST:'ตรวจว่าจ่าหน้าพิมพ์จาก D-Post Inter',DESC50:'คำสำแดงยาวเกิน 50 ตัวอักษร',IOSS_FMT:'เลข IOSS ผิดรูปแบบ',LA_LI:'ปลายทางดินแดนสหรัฐฯ / APO-FPO ต้องใช้อักษร LI ไม่ใช่ LA',US_TERR:'ที่อยู่เป็นดินแดนสหรัฐฯ แต่เลือกปลายทางเป็น USA',TWO_TRK:'จ่าหน้ามีเลขพัสดุ 2 หมายเลข',TWO_DEST:'จ่าหน้ามี 2 ประเทศปลายทาง'};
 let ruleInfo={};
-async function loadRuleInfo(){if(Object.keys(ruleInfo).length)return;const {data}=await sb.from('rules').select('id,title,level,scope,reason,memo_id,source');(data||[]).forEach(r=>ruleInfo[r.id]=r)}
+async function loadRuleInfo(){if(Object.keys(ruleInfo).length)return;const {data}=await sb.from('rules').select('id,title,level,scope,reason,memo_id,source,max_weight,max_value,max_value_currency,require_currency,require_category,forbid_company,require_value_gt0,require_origin,require_text,starts_on,level_on_start');(data||[]).forEach(r=>ruleInfo[r.id]=r)}
 const LVC={warn:'#a06c00',stop:'var(--stop)',info:'#2b6cd6'};
 const ruleName=id=>{const r=ruleInfo[id];return r?r.title:(BUILTIN[id]||'')};
 const ruleCell=id=>{const r=ruleInfo[id],t=ruleName(id);return `<button type="button" class="rid" data-rid="${esc(id)}" style="font-weight:700;color:${(r&&LVC[r.level])||'#a06c00'}">${esc(id)}</button>${t?`<div class="muted" style="font-size:13px;line-height:1.35;max-width:440px">${esc(t)}</div>`:''}`};
@@ -268,8 +268,11 @@ const LVN={stop:'แดง · หยุดก่อน',warn:'เหลือง
 const thd2=d=>{try{return new Date(d).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'})}catch(e){return ''}};
 document.addEventListener('click',async e=>{const b=e.target.closest('.rid');if(!b)return;e.preventDefault();const id=b.dataset.rid;
  await loadRuleInfo();if(!memos.length)await fetchMemos();const r=ruleInfo[id],m=r&&r.memo_id?memos.find(x=>x.id===r.memo_id):null;
- $('rT').innerHTML='กฎ '+esc(id)+(r?' <span style="font-size:14px;font-weight:600;color:'+(LVC[r.level]||'#a06c00')+'">'+esc(LVN[r.level]||r.level)+'</span>':'');
- $('rBody').innerHTML=r?'<dl><dt>พนักงานต้องทำ</dt><dd><b>'+esc(r.title)+'</b></dd>'+(r.scope?'<dt>ใช้กับ</dt><dd>'+esc(r.scope)+'</dd>':'')+(r.reason?'<dt>เหตุผล</dt><dd>'+esc(r.reason.replace('{kw}','คำที่พบบนจ่าหน้า'))+'</dd>':'')+'<dt>ที่มา</dt><dd>'+(m?esc(m.doc_no)+(m.doc_date?' · '+esc(thd2(m.doc_date)):'')+'<div class="muted" style="font-size:13px">'+esc(m.title||'')+'</div>':esc(r.source||'ยังไม่ระบุ'))+'</dd></dl>'
+ /* a rule with conditions (weight, value, currency…) is red only when the parcel fails them; with the field still empty the app shows yellow and asks for it */
+ const cond=r?[r.max_weight!=null&&'น้ำหนักไม่เกิน '+Math.round(r.max_weight*1000).toLocaleString()+' กรัม',r.max_value!=null&&'มูลค่าไม่เกิน '+r.max_value+(r.max_value_currency?' '+r.max_value_currency:''),r.require_currency&&'สกุลเงินต้องเป็น '+r.require_currency,r.require_category&&'ประเภทต้องเป็น '+r.require_category,r.forbid_company&&'ผู้รับต้องไม่ใช่บริษัท',r.require_value_gt0&&'มูลค่าต้องมากกว่า 0',r.require_origin&&'origin ต้องเป็น '+r.require_origin].filter(Boolean):[];
+ const lvTxt=r?(cond.length&&r.level==='stop'?'แดงเมื่อไม่ผ่านเงื่อนไข':(LVN[r.level]||r.level)):'';
+ $('rT').innerHTML='กฎ '+esc(id)+(r?' <span style="font-size:14px;font-weight:600;color:'+(LVC[r.level]||'#a06c00')+'">'+esc(lvTxt)+'</span>':'');
+ $('rBody').innerHTML=r?'<dl><dt>พนักงานต้องทำ</dt><dd><b>'+esc(r.title)+'</b></dd>'+(r.scope?'<dt>ใช้กับ</dt><dd>'+esc(r.scope)+'</dd>':'')+(cond.length?'<dt>เงื่อนไข</dt><dd>'+cond.map(esc).join(' · ')+'<div class="muted" style="font-size:13px">ผ่านเงื่อนไข: ไม่เตือน · ไม่ผ่าน: '+esc(LVN[r.level]||r.level)+(r.max_weight!=null?' · ยังไม่ได้กรอกน้ำหนัก: แอปขึ้นเหลืองให้กรอกก่อน':'')+'</div></dd>':'')+(r.reason?'<dt>เหตุผล</dt><dd>'+esc(r.reason.replace('{kw}','คำที่พบบนจ่าหน้า'))+'</dd>':'')+'<dt>ที่มา</dt><dd>'+(m?esc(m.doc_no)+(m.doc_date?' · '+esc(thd2(m.doc_date)):'')+'<div class="muted" style="font-size:13px">'+esc(m.title||'')+'</div>':esc(r.source||'ยังไม่ระบุ'))+'</dd></dl>'
   :BUILTIN[id]?'<dl><dt>พนักงานต้องทำ</dt><dd><b>'+esc(BUILTIN[id])+'</b></dd><dt>ประเภท</dt><dd>กฎในตัวแอป ตรวจจากรูปจ่าหน้าหรือเลขพัสดุ (ไม่อยู่ในตารางกฎ)</dd></dl>'
   :'<p class="muted">ไม่พบกฎนี้ในตารางแล้ว อาจถูกลบหรือปิดใช้งาน</p>';
  $('rsheet').classList.add('on');$('rClose').focus()});
