@@ -7,8 +7,9 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="preload" href="fonts/noto-sans-thai-looped-thai-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link href="fonts/fonts.css" rel="stylesheet">
+<script>/* dark mode: saved choice wins, otherwise follow the device */(function(){var t=null;try{t=localStorage.getItem('slc_theme')}catch(e){}if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t})()</script>
 <style>
-:root{color-scheme:light;--red:#d71920;--blue:#1a3a8f;--ink:#1b2440;--soft:#5d6781;--line:#e1e5ee;--tint:#f4f6fa;--ok:#1e7b3c;--stop:#c8161d;
+:root{color-scheme:light;--warn:#a06c00;--info:#2b6cd6;--red:#d71920;--blue:#1a3a8f;--ink:#1b2440;--soft:#5d6781;--line:#e1e5ee;--tint:#f4f6fa;--ok:#1e7b3c;--stop:#c8161d;
 --air:repeating-linear-gradient(135deg,#d71920 0 10px,#fff 10px 16px,#1a3a8f 16px 26px,#fff 26px 32px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -64,13 +65,25 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:60
 .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#1b2440;color:#fff;border-radius:12px;padding:10px 16px;z-index:20;display:none}
 .diff{font-size:13px;color:var(--soft)}.diff b{color:var(--ink);font-weight:600}
 .scroll{overflow-x:auto}
+html[data-theme=dark]{color-scheme:dark;--warn:#e8b54d;--info:#7fa8f5;--blue:#9db4f2;--red:#ff6b70;--ink:#e6e9f2;--soft:#a3abc2;--line:#2c3448;--tint:#1d2333;--ok:#5fcf86;--stop:#ff7b80}
+html[data-theme=dark] body{background:#10141e}
+html[data-theme=dark] header,html[data-theme=dark] .card,html[data-theme=dark] .kpi,html[data-theme=dark] .login,html[data-theme=dark] .sheet .in{background:#181d2a}
+html[data-theme=dark] .btn,html[data-theme=dark] input,html[data-theme=dark] select,html[data-theme=dark] textarea{background:#1f2535;color:var(--ink);border-color:#38415a}
+html[data-theme=dark] .btn.red{background:#c8161d;border-color:#c8161d;color:#fff}html[data-theme=dark] .btn.blue{color:#9db4f2;border-color:#3b4a78}
+html[data-theme=dark] .hint{background:#1d2333}
+html[data-theme=dark] .g-warn{background:#3a2f12;color:#f2c95c}html[data-theme=dark] .g-stop{background:#3d1a1d;color:#ff8f93}html[data-theme=dark] .g-off{background:#262c3b;color:var(--soft)}html[data-theme=dark] .g-ok{background:#163222;color:#6fdc95}
+html[data-theme=dark] .bar{background:#5b74c4}
+html[data-theme=dark] .toast{background:#e6e9f2;color:#10141e}
+html[data-theme=dark] .rid:hover{color:#9db4f2}html[data-theme=dark] #rsheet dt{color:var(--soft)}
+html[data-theme=dark] .sheet{background:rgba(0,0,0,.6)}
+#theme{min-width:40px;padding:6px 10px}
 body.viewer #newRule,body.viewer #newMemo,body.viewer #shSave,body.viewer #shDel,body.viewer #mSave,body.viewer nav [data-p=users],body.viewer nav [data-p=audit]{display:none!important}
 </style>
 </head>
 <body>
 <header>
 <div class="hrow"><h1>SmartLabel <span>Check</span> · ผู้ดูแล</h1>
-<div class="who"><span id="who"></span><a class="btn blue" href="./" style="text-decoration:none;display:inline-flex;align-items:center">ไปหน้าสแกน</a><button class="btn" id="logout" hidden>ออกจากระบบ</button></div></div>
+<div class="who"><span id="who"></span><button class="btn" id="theme" type="button" aria-label="สลับโหมดมืด" title="สลับโหมดมืด/สว่าง"></button><a class="btn blue" href="./" style="text-decoration:none;display:inline-flex;align-items:center">ไปหน้าสแกน</a><button class="btn" id="logout" hidden>ออกจากระบบ</button></div></div>
 <nav id="nav" hidden>
 <button class="on" data-p="stats">สถิติ</button><button data-p="rules">ตารางกฎ</button><button data-p="memos">บันทึกสั่งการ</button><button data-p="users">ผู้ใช้</button><button data-p="audit">ประวัติการแก้กฎ</button>
 </nav>
@@ -226,9 +239,9 @@ const countBy=(arr,f)=>{const m=new Map();arr.forEach(x=>[].concat(f(x)).forEach
 const BUILTIN={CN22:'ตรวจช่องที่ติ๊กบน CN22 ให้ตรงกับสิ่งของ (Gift / Merchandise / Documents ฯลฯ)',DPOST:'ตรวจว่าจ่าหน้าพิมพ์จาก D-Post Inter',DESC50:'คำสำแดงยาวเกิน 50 ตัวอักษร',IOSS_FMT:'เลข IOSS ผิดรูปแบบ',LA_LI:'ปลายทางดินแดนสหรัฐฯ / APO-FPO ต้องใช้อักษร LI ไม่ใช่ LA',US_TERR:'ที่อยู่เป็นดินแดนสหรัฐฯ แต่เลือกปลายทางเป็น USA',TWO_TRK:'จ่าหน้ามีเลขพัสดุ 2 หมายเลข',TWO_DEST:'จ่าหน้ามี 2 ประเทศปลายทาง'};
 let ruleInfo={};
 async function loadRuleInfo(){if(Object.keys(ruleInfo).length)return;const {data}=await sb.from('rules').select('id,title,level,scope,reason,memo_id,source,max_weight,max_value,max_value_currency,require_currency,require_category,forbid_company,require_value_gt0,require_origin,require_text,starts_on,level_on_start');(data||[]).forEach(r=>ruleInfo[r.id]=r)}
-const LVC={warn:'#a06c00',stop:'var(--stop)',info:'#2b6cd6'};
+const LVC={warn:'var(--warn)',stop:'var(--stop)',info:'var(--info)'};
 const ruleName=id=>{const r=ruleInfo[id];return r?r.title:(BUILTIN[id]||'')};
-const ruleCell=id=>{const r=ruleInfo[id],t=ruleName(id);return `<button type="button" class="rid" data-rid="${esc(id)}" style="font-weight:700;color:${(r&&LVC[r.level])||'#a06c00'}">${esc(id)}</button>${t?`<div class="muted" style="font-size:13px;line-height:1.35;max-width:440px">${esc(t)}</div>`:''}`};
+const ruleCell=id=>{const r=ruleInfo[id],t=ruleName(id);return `<button type="button" class="rid" data-rid="${esc(id)}" style="font-weight:700;color:${(r&&LVC[r.level])||'var(--warn)'}">${esc(id)}</button>${t?`<div class="muted" style="font-size:13px;line-height:1.35;max-width:440px">${esc(t)}</div>`:''}`};
 async function loadStats(){
  await loadRuleInfo();
  const days=+$('range').value;let since=null;
@@ -238,7 +251,7 @@ async function loadStats(){
  $('officeF').innerHTML='<option value="">ทุกที่ทำการ</option>'+offices.map(o=>`<option ${o===keep?'selected':''}>${esc(o)}</option>`).join('');
  scans=$('officeF').value?data.filter(s=>s.office===$('officeF').value):data;
  const n=scans.length,k=o=>scans.filter(s=>s.outcome===o).length,caught=scans.filter(s=>s.first_level&&s.first_level!=='ok').length;
- $('kpis').innerHTML=[['ตรวจทั้งหมด',n,'var(--ink)'],['ผ่านทันที',k('ok'),'var(--ok)'],['แก้แล้วผ่าน',k('fix'),'#a06c00'],['ปฏิเสธ',k('stop'),'var(--stop)'],
+ $('kpis').innerHTML=[['ตรวจทั้งหมด',n,'var(--ink)'],['ผ่านทันที',k('ok'),'var(--ok)'],['แก้แล้วผ่าน',k('fix'),'var(--warn)'],['ปฏิเสธ',k('stop'),'var(--stop)'],
   ['แก้ก่อนรับฝาก',n?Math.round(caught/n*100)+'%':'—','var(--blue)'],
   ...(()=>{const g=scans.filter(x=>x.verdict==='ok').length,b=scans.filter(x=>x.verdict==='bad').length;return [[`ผลถูกต้อง (ผู้ใช้ประเมิน ${g+b} ชิ้น)`,g+b?Math.round(g/(g+b)*100)+'%':'—','var(--ok)']]})()].map(x=>`<div class="kpi"><b style="color:${x[2]}">${x[1]}</b><span>${x[0]}</span></div>`).join('');
  const br=countBy(scans,s=>s.rule_ids||[]);table($('byRule'),['กฎ','ครั้ง'],br.map(([r,c])=>[ruleCell(r),c]),br[0]&&br[0][1]);
@@ -247,7 +260,7 @@ async function loadStats(){
  const days2=new Map();scans.forEach(s=>{const d=new Date(s.created_at).toLocaleDateString('sv-SE');const v=days2.get(d)||{n:0,ok:0,fix:0,stop:0};v.n++;v[s.outcome]=(v[s.outcome]||0)+1;days2.set(d,v)});
  const dr=[...days2].sort((a,b)=>b[0].localeCompare(a[0])),dm=Math.max(0,...dr.map(d=>d[1].n));
  table($('byDay'),['วันที่','ผ่าน','แก้แล้วผ่าน','ปฏิเสธ','รวม'],dr.map(([d,v])=>[new Date(d).toLocaleDateString('th-TH',{day:'numeric',month:'short'}),v.ok||0,v.fix||0,v.stop||0,v.n]),dm);drawList()}
-const LV={ok:'<span style="color:var(--ok)">เขียว</span>',warn:'<span style="color:#a06c00">เหลือง</span>',stop:'<span style="color:var(--stop)">แดง</span>'};
+const LV={ok:'<span style="color:var(--ok)">เขียว</span>',warn:'<span style="color:var(--warn)">เหลือง</span>',stop:'<span style="color:var(--stop)">แดง</span>'};
 const OC={ok:'ผ่านทันที',fix:'แก้แล้วผ่าน',stop:'ปฏิเสธ'},SRC={photo:'ถ่ายรูป',sample:'ตัวอย่าง',manual:'กรอกเอง'};
 function drawList(){const q=($('listQ').value||'').trim().toUpperCase();
  const bad=$('listBad').checked;const rows=scans.filter(s=>(!bad||s.verdict==='bad')).filter(s=>!q||String(s.tracking||'').includes(q)||String(s.office||'').toUpperCase().includes(q));
@@ -263,6 +276,8 @@ $('csv').addEventListener('click',()=>{const cols=['created_at','office','tracki
 
 /* ---------- rules ---------- */
 let memos=[];
+const themeBtn=$('theme'),setThemeIcon=()=>{const d=document.documentElement.dataset.theme==='dark';themeBtn.textContent=d?'☀️':'🌙';themeBtn.setAttribute('aria-pressed',d)};
+setThemeIcon();themeBtn.addEventListener('click',()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem('slc_theme',t)}catch(e){}setThemeIcon()});
 /* tap a rule id anywhere in the dashboard to read what the rule says and where it comes from */
 const LVN={stop:'แดง · หยุดก่อน',warn:'เหลือง · แก้ได้ทันที',info:'ฟ้า · เตือนความจำ'};
 const thd2=d=>{try{return new Date(d).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'})}catch(e){return ''}};
@@ -271,7 +286,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('.rid');if(
  /* a rule with conditions (weight, value, currency…) is red only when the parcel fails them; with the field still empty the app shows yellow and asks for it */
  const cond=r?[r.max_weight!=null&&'น้ำหนักไม่เกิน '+Math.round(r.max_weight*1000).toLocaleString()+' กรัม',r.max_value!=null&&'มูลค่าไม่เกิน '+r.max_value+(r.max_value_currency?' '+r.max_value_currency:''),r.require_currency&&'สกุลเงินต้องเป็น '+r.require_currency,r.require_category&&'ประเภทต้องเป็น '+r.require_category,r.forbid_company&&'ผู้รับต้องไม่ใช่บริษัท',r.require_value_gt0&&'มูลค่าต้องมากกว่า 0',r.require_origin&&'origin ต้องเป็น '+r.require_origin].filter(Boolean):[];
  const lvTxt=r?(cond.length&&r.level==='stop'?'แดงเมื่อไม่ผ่านเงื่อนไข':(LVN[r.level]||r.level)):'';
- $('rT').innerHTML='กฎ '+esc(id)+(r?' <span style="font-size:14px;font-weight:600;color:'+(LVC[r.level]||'#a06c00')+'">'+esc(lvTxt)+'</span>':'');
+ $('rT').innerHTML='กฎ '+esc(id)+(r?' <span style="font-size:14px;font-weight:600;color:'+(LVC[r.level]||'var(--warn)')+'">'+esc(lvTxt)+'</span>':'');
  $('rBody').innerHTML=r?'<dl><dt>หัวข้อกฎ</dt><dd><b>'+esc(r.title)+'</b></dd>'+(r.scope?'<dt>ใช้กับ</dt><dd>'+esc(r.scope)+'</dd>':'')+(cond.length?'<dt>เงื่อนไข</dt><dd>'+cond.map(esc).join(' · ')+'<div class="muted" style="font-size:13px">ผ่านเงื่อนไข: ไม่เตือน · ไม่ผ่าน: '+esc(LVN[r.level]||r.level)+(r.max_weight!=null?' · ยังไม่ได้กรอกน้ำหนัก: แอปขึ้นเหลืองให้กรอกก่อน':'')+'</div></dd>':'')+(r.reason?'<dt>เหตุผล</dt><dd>'+esc(r.reason.replace('{kw}','คำที่พบบนจ่าหน้า'))+'</dd>':'')+'<dt>ที่มา</dt><dd>'+(m?esc(m.doc_no)+(m.doc_date?' · '+esc(thd2(m.doc_date)):'')+'<div class="muted" style="font-size:13px">'+esc(m.title||'')+'</div>':esc(r.source||'ยังไม่ระบุ'))+'</dd></dl>'
   :BUILTIN[id]?'<dl><dt>หัวข้อกฎ</dt><dd><b>'+esc(BUILTIN[id])+'</b></dd><dt>ประเภท</dt><dd>กฎในตัวแอป ตรวจจากรูปจ่าหน้าหรือเลขพัสดุ (ไม่อยู่ในตารางกฎ)</dd></dl>'
   :'<p class="muted">ไม่พบกฎนี้ในตารางแล้ว อาจถูกลบหรือปิดใช้งาน</p>';
