@@ -55,6 +55,8 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:60
 .hint{background:#f4f6fa;border-radius:10px;padding:10px 12px;font-size:13.5px;color:var(--soft)}
 .sheet{position:fixed;inset:0;background:rgba(16,23,42,.45);z-index:10;display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:30px 12px}
 .sheet.on{display:flex}
+.rid{font:inherit;background:none;border:0;border-bottom:1px dotted #9aa3b8;padding:0;color:inherit;cursor:pointer}.rid:hover{color:#1d4fa3;border-bottom-color:currentColor}
+#rsheet .in{width:min(560px,100%)}#rsheet dl{margin:12px 0 0;display:grid;grid-template-columns:110px 1fr;gap:8px 12px;font-size:15px}#rsheet dt{color:#6b7491}#rsheet dd{margin:0}
 .sheet .in{background:#fff;width:min(860px,100%);border-radius:16px;padding:20px}
 .sheet h3{margin:0 0 10px}
 .login{max-width:380px;margin:60px auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:12px}
@@ -181,6 +183,9 @@ body.viewer #newRule,body.viewer #newMemo,body.viewer #shSave,body.viewer #shDel
 <div class="err" id="mErr" role="alert"></div>
 <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn red" id="mSave">บันทึก</button><button class="btn" id="mCancel">ยกเลิก</button></div>
 </div></div>
+<div class="sheet" id="rsheet" role="dialog" aria-modal="true" aria-labelledby="rT"><div class="in">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="rT" style="margin:0;font-size:20px"></h2><button type="button" class="btn" id="rClose">ปิด</button></div>
+<div id="rBody"></div></div></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="lib/supabase.js"></script>
@@ -220,10 +225,10 @@ function table(el,head,rows,max){
 const countBy=(arr,f)=>{const m=new Map();arr.forEach(x=>[].concat(f(x)).forEach(k=>{if(k)m.set(k,(m.get(k)||0)+1)}));return[...m].sort((a,b)=>b[1]-a[1])};
 const BUILTIN={CN22:'ตรวจช่องที่ติ๊กบน CN22 ให้ตรงกับสิ่งของ (Gift / Merchandise / Documents ฯลฯ)',DPOST:'ตรวจว่าจ่าหน้าพิมพ์จาก D-Post Inter',DESC50:'คำสำแดงยาวเกิน 50 ตัวอักษร',IOSS_FMT:'เลข IOSS ผิดรูปแบบ',LA_LI:'ปลายทางดินแดนสหรัฐฯ / APO-FPO ต้องใช้อักษร LI ไม่ใช่ LA',US_TERR:'ที่อยู่เป็นดินแดนสหรัฐฯ แต่เลือกปลายทางเป็น USA',TWO_TRK:'จ่าหน้ามีเลขพัสดุ 2 หมายเลข',TWO_DEST:'จ่าหน้ามี 2 ประเทศปลายทาง'};
 let ruleInfo={};
-async function loadRuleInfo(){if(Object.keys(ruleInfo).length)return;const {data}=await sb.from('rules').select('id,title,level');(data||[]).forEach(r=>ruleInfo[r.id]=r)}
+async function loadRuleInfo(){if(Object.keys(ruleInfo).length)return;const {data}=await sb.from('rules').select('id,title,level,scope,reason,memo_id,source');(data||[]).forEach(r=>ruleInfo[r.id]=r)}
 const LVC={warn:'#a06c00',stop:'var(--stop)',info:'#2b6cd6'};
 const ruleName=id=>{const r=ruleInfo[id];return r?r.title:(BUILTIN[id]||'')};
-const ruleCell=id=>{const r=ruleInfo[id],t=ruleName(id);return `<b style="color:${(r&&LVC[r.level])||'#a06c00'}">${esc(id)}</b>${t?`<div class="muted" style="font-size:13px;line-height:1.35;max-width:440px">${esc(t)}</div>`:''}`};
+const ruleCell=id=>{const r=ruleInfo[id],t=ruleName(id);return `<button type="button" class="rid" data-rid="${esc(id)}" style="font-weight:700;color:${(r&&LVC[r.level])||'#a06c00'}">${esc(id)}</button>${t?`<div class="muted" style="font-size:13px;line-height:1.35;max-width:440px">${esc(t)}</div>`:''}`};
 async function loadStats(){
  await loadRuleInfo();
  const days=+$('range').value;let since=null;
@@ -248,7 +253,7 @@ function drawList(){const q=($('listQ').value||'').trim().toUpperCase();
  const bad=$('listBad').checked;const rows=scans.filter(s=>(!bad||s.verdict==='bad')).filter(s=>!q||String(s.tracking||'').includes(q)||String(s.office||'').toUpperCase().includes(q));
  $('listN').textContent=`${rows.length} ชิ้น`+(rows.length>1000?' · แสดง 1,000 ล่าสุด':'');
  $('scanList').innerHTML='<tr><th>วันเวลา</th><th>ที่ทำการ</th><th>เลขพัสดุ</th><th>ปลายทาง</th><th>บริการ</th><th>ผลครั้งแรก</th><th>ผลสุดท้าย</th><th>กฎที่เจอ</th><th>วิธี</th><th>ผู้ใช้ประเมิน</th></tr>'+
-  (rows.length?rows.slice(0,1000).map(s=>`<tr><td style="white-space:nowrap">${new Date(s.created_at).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td><td>${esc(s.office||'(ไม่ระบุ)')}</td><td style="font-family:monospace;white-space:nowrap"><b>${esc(s.tracking||'—')}</b></td><td>${esc(s.country||'')}</td><td>${esc(s.service||'')}</td><td>${LV[s.first_level]||''}</td><td>${OC[s.outcome]||esc(s.outcome||'')}</td><td class="muted">${(s.rule_ids||[]).map(r=>`<span title="${esc(ruleName(r))}" style="cursor:help;border-bottom:1px dotted #9aa3b8">${esc(r)}</span>`).join(' ')}</td><td class="muted">${SRC[s.source]||esc(s.source||'')}</td><td>${s.verdict==='ok'?'👍 ถูก':s.verdict==='bad'?`<b style="color:var(--stop)">👎 ไม่ถูก</b><div class="muted" style="font-size:13px;max-width:280px">${esc([...(s.reasons||[]),s.note||''].filter(Boolean).join(' · '))}</div>`:'<span class="muted">—</span>'}</td></tr>`).join(''):'<tr><td colspan="10" class="muted">ยังไม่มีข้อมูล</td></tr>')}
+  (rows.length?rows.slice(0,1000).map(s=>`<tr><td style="white-space:nowrap">${new Date(s.created_at).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td><td>${esc(s.office||'(ไม่ระบุ)')}</td><td style="font-family:monospace;white-space:nowrap"><b>${esc(s.tracking||'—')}</b></td><td>${esc(s.country||'')}</td><td>${esc(s.service||'')}</td><td>${LV[s.first_level]||''}</td><td>${OC[s.outcome]||esc(s.outcome||'')}</td><td class="muted">${(s.rule_ids||[]).map(r=>`<button type="button" class="rid" data-rid="${esc(r)}" title="${esc(ruleName(r))}">${esc(r)}</button>`).join(' ')}</td><td class="muted">${SRC[s.source]||esc(s.source||'')}</td><td>${s.verdict==='ok'?'👍 ถูก':s.verdict==='bad'?`<b style="color:var(--stop)">👎 ไม่ถูก</b><div class="muted" style="font-size:13px;max-width:280px">${esc([...(s.reasons||[]),s.note||''].filter(Boolean).join(' · '))}</div>`:'<span class="muted">—</span>'}</td></tr>`).join(''):'<tr><td colspan="10" class="muted">ยังไม่มีข้อมูล</td></tr>')}
 $('listQ').addEventListener('input',drawList);$('listBad').addEventListener('change',drawList);
 $('range').addEventListener('change',loadStats);$('officeF').addEventListener('change',loadStats);$('reload').addEventListener('click',loadStats);
 $('csv').addEventListener('click',()=>{const cols=['created_at','office','tracking','verdict','note','country','service','first_level','outcome','rule_ids','source'];
@@ -258,6 +263,18 @@ $('csv').addEventListener('click',()=>{const cols=['created_at','office','tracki
 
 /* ---------- rules ---------- */
 let memos=[];
+/* tap a rule id anywhere in the dashboard to read what the rule says and where it comes from */
+const LVN={stop:'แดง · หยุดก่อน',warn:'เหลือง · แก้ได้ทันที',info:'ฟ้า · เตือนความจำ'};
+const thd2=d=>{try{return new Date(d).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'})}catch(e){return ''}};
+document.addEventListener('click',async e=>{const b=e.target.closest('.rid');if(!b)return;e.preventDefault();const id=b.dataset.rid;
+ await loadRuleInfo();if(!memos.length)await fetchMemos();const r=ruleInfo[id],m=r&&r.memo_id?memos.find(x=>x.id===r.memo_id):null;
+ $('rT').innerHTML='กฎ '+esc(id)+(r?' <span style="font-size:14px;font-weight:600;color:'+(LVC[r.level]||'#a06c00')+'">'+esc(LVN[r.level]||r.level)+'</span>':'');
+ $('rBody').innerHTML=r?'<dl><dt>พนักงานต้องทำ</dt><dd><b>'+esc(r.title)+'</b></dd>'+(r.scope?'<dt>ใช้กับ</dt><dd>'+esc(r.scope)+'</dd>':'')+(r.reason?'<dt>เหตุผล</dt><dd>'+esc(r.reason.replace('{kw}','คำที่พบบนจ่าหน้า'))+'</dd>':'')+'<dt>ที่มา</dt><dd>'+(m?esc(m.doc_no)+(m.doc_date?' · '+esc(thd2(m.doc_date)):'')+'<div class="muted" style="font-size:13px">'+esc(m.title||'')+'</div>':esc(r.source||'ยังไม่ระบุ'))+'</dd></dl>'
+  :BUILTIN[id]?'<dl><dt>พนักงานต้องทำ</dt><dd><b>'+esc(BUILTIN[id])+'</b></dd><dt>ประเภท</dt><dd>กฎในตัวแอป ตรวจจากรูปจ่าหน้าหรือเลขพัสดุ (ไม่อยู่ในตารางกฎ)</dd></dl>'
+  :'<p class="muted">ไม่พบกฎนี้ในตารางแล้ว อาจถูกลบหรือปิดใช้งาน</p>';
+ $('rsheet').classList.add('on');$('rClose').focus()});
+$('rClose').addEventListener('click',()=>$('rsheet').classList.remove('on'));
+$('rsheet').addEventListener('click',e=>{if(e.target.id==='rsheet')$('rsheet').classList.remove('on')});
 async function fetchMemos(){const {data}=await sb.from('memos').select('*').order('doc_date',{ascending:false});memos=data||[];
  $('f_memo_id').innerHTML='<option value="">— ยังไม่ระบุ —</option>'+memos.map(m=>`<option value="${esc(m.id)}">${esc(m.doc_no)} · ${esc(m.title.slice(0,60))}</option>`).join('')}
 async function loadMemos(){await fetchMemos();if(!rules.length){const {data}=await sb.from('rules').select('id,memo_id');rules=data||[]}
@@ -289,7 +306,7 @@ function openRule(r){editing=r;const d=r||{level:'warn',fix:'tick',active:true,s
  TXT.forEach(k=>$('f_'+k).value=d[k]??'');ARR.forEach(k=>$('f_'+k).value=(d[k]||[]).join(', '));BOOL.forEach(k=>$('f_'+k).checked=!!d[k]);
  $('sheet').classList.add('on');(r?$('f_title'):$('f_id')).focus()}
 const close=()=>$('sheet').classList.remove('on');
-$('shCancel').addEventListener('click',close);document.addEventListener('keydown',e=>{if(e.key==='Escape'){close();$('msheet').classList.remove('on')}});
+$('shCancel').addEventListener('click',close);document.addEventListener('keydown',e=>{if(e.key==='Escape'){close();$('msheet').classList.remove('on');$('rsheet').classList.remove('on')}});
 $('shSave').addEventListener('click',async()=>{
  const row={};TXT.forEach(k=>{const v=$('f_'+k).value.trim();row[k]=v===''?null:v});
  ARR.forEach(k=>row[k]=$('f_'+k).value.split(',').map(s=>k==='categories'?s.trim().toLowerCase():s.trim().toUpperCase()).filter(Boolean));BOOL.forEach(k=>row[k]=$('f_'+k).checked);
