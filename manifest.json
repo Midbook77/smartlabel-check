@@ -1,7 +1,7 @@
 {
   "name": "SmartLabel Check",
   "short_name": "SmartLabel",
-  "description": "ตรวจความพร้อมสิ่งของส่งต่างประเทศ ณ จุดรับฝาก (ต้นแบบ)",
+  "description": "ตรวจความพร้อมสิ่งของส่งต่างประเทศ ณ จุดรับฝาก",
   "lang": "th",
   "start_url": "./index.html",
   "scope": "./",

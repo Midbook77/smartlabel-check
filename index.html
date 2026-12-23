@@ -31,7 +31,6 @@ body{background:#e9edf4;color:var(--ink);font:16px/1.5 "SLC Thai","Noto Sans Tha
 .pill{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--soft);background:var(--tint);border-radius:999px;padding:4px 10px;white-space:nowrap}
 .dot{width:8px;height:8px;border-radius:50%;background:#2fa65a}
 .upd{display:flex;align-items:center;gap:10px;background:#e7f0ff;color:#123a8f;font-size:13.5px;padding:8px 14px}.upd[hidden]{display:none}.upd b{flex:1}.upd a{background:#1a3a8f;color:#fff;border-radius:999px;padding:6px 14px;font-weight:700;text-decoration:none;white-space:nowrap}.upd button{background:none;border:0;color:#123a8f;font:inherit;padding:6px 4px;text-decoration:underline}
-.demo{background:#fff6dc;color:var(--warnInk);font-size:12.5px;padding:5px 14px;text-align:center}
 .screen{flex:1;padding:14px 14px 96px;display:none}.screen.on{display:block}
 #s-result{padding-bottom:160px}
 .vf{position:relative;aspect-ratio:4/3;background:#10172a;border-radius:16px;overflow:hidden;display:grid;place-items:center}
@@ -114,7 +113,7 @@ input,select{font:inherit;font-size:16px;min-height:46px;border-radius:10px;bord
 #s-login p{color:var(--soft);font-size:14.5px;margin:0 0 16px}
 .login{display:flex;flex-direction:column;gap:12px}
 .err{color:var(--stop);font-size:14px;min-height:20px}
-body.out .tabs,body.out .demo{display:none}
+body.out .tabs{display:none}
 .offc{border:2px solid #d71920;background:#fff5f5;border-radius:12px;padding:12px;margin-bottom:12px;display:flex;flex-direction:column;gap:6px}.offc small{color:var(--soft)}.offc .r{display:flex;gap:8px}.offc input{flex:1;min-width:0;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px}#who{cursor:pointer}
 .fb{border:1px solid var(--line);background:#f5f8ff;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:14.5px}.fbq{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap}.fbb{display:flex;gap:6px;align-items:center}.fbb .btn{padding:6px 12px;font-size:14px}.fbx{border:0;background:none;font-size:22px;color:var(--soft);cursor:pointer;padding:0 4px}#fbForm{display:flex;flex-direction:column;gap:8px;margin-top:10px}#fbForm[hidden]{display:none}.fbchips,#fbPick{display:flex;flex-wrap:wrap;gap:6px}.fbchips label,#fbPick label{border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:13.5px;background:#fff;display:flex;gap:5px;align-items:center}#fb input[type=checkbox]{width:18px;height:18px;min-width:18px;margin:0;flex:none}.fbchips label,#fbPick label{white-space:nowrap}#fbNote{font:inherit;padding:8px;border:1px solid var(--line);border-radius:10px;resize:vertical}
 .todohint{display:block;font-weight:400;font-size:12.5px;color:var(--soft);margin-top:2px}.cats{flex-wrap:wrap;gap:6px!important}.cats .btn{padding:7px 12px;font-size:14px}
@@ -195,12 +194,11 @@ body.out .tabs,body.out .demo{display:none}
 <div class="pill" id="ver" title="เวอร์ชันแอป"><span class="dot"></span><span id="verT"></span></div>
 </div>
 <div class="upd" id="upd" hidden role="status"><b id="updT"></b><a id="updGo" href="https://github.com/Midbook77/smartlabel-check/releases/download/android-latest/SmartLabelCheck.apk">ดาวน์โหลด</a><button id="updLater" type="button">ภายหลัง</button></div>
-<div class="demo" id="demoBar">ต้นแบบทดลอง · ห้ามใช้ข้อมูลลูกค้าจริง</div>
 </header>
 
 <!-- Scan -->
 <section class="screen on" id="s-scan" aria-label="สแกน">
-<div class="offc" id="offc" hidden><b>ใส่ชื่อที่ทำการและชื่อผู้ใช้ก่อนเริ่มใช้</b><small>ใส่ครั้งเดียว แอปจำไว้ให้ · ใช้แยกสถิติของแต่ละที่ทำการและผู้ทดลอง</small>
+<div class="offc" id="offc" hidden><b>ใส่ชื่อที่ทำการและชื่อผู้ใช้ก่อนเริ่มใช้</b><small>ใส่ครั้งเดียว แอปจำไว้ให้ · ใช้แยกสถิติของแต่ละที่ทำการและผู้ใช้</small>
 <div class="r"><input id="office2" maxlength="80" placeholder="เช่น 10210 ปณ.หลักสี่ · สมชาย" aria-label="ชื่อที่ทำการและผู้ใช้"><button class="btn red" id="saveOffice2">บันทึก</button></div></div>
 <div class="fb" id="fb" hidden><div class="fbq"><span id="fbQ"></span><span class="fbb"><button class="btn" type="button" id="fbOk">👍 ถูก</button><button class="btn" type="button" id="fbBad">👎 ไม่ถูก</button><button class="fbx" type="button" id="fbX" aria-label="ไม่ตอบ">×</button></span></div>
 <div id="fbForm" hidden><div id="fbPick"></div><div class="fbchips" id="fbChips"></div><textarea id="fbNote" maxlength="500" rows="2" placeholder="ผิดตรงไหน (พิมพ์เอง) เช่น อ่านประเทศผิด เป็น JP แต่จริงคือ US"></textarea><button class="btn blue" type="button" id="fbSend">ส่ง</button></div></div>
@@ -312,7 +310,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.8.10';
+const APP_VER='1.8.11';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
