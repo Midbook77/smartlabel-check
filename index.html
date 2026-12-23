@@ -312,7 +312,7 @@ body.out .tabs,body.out .demo{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.8.9';
+const APP_VER='1.8.10';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -358,6 +358,8 @@ const inC=(l,c)=>{const e=expand(l);return e.includes(c)||(USF.includes(c)&&e.in
 /* Rules come from the database (table public.rules). Each row is read the same way:
    where it applies (countries, services, keywords), then optional field checks. */
 let RULES=[];
+/* memo 3174: a device posted without its battery is allowed, so "WITHOUT BATTERIES" must not match the BATTERY keyword */
+const NOBAT=/\b(?:WITHOUT|W\/O|NO|EXCLUDING)\s+(?:ANY\s+)?(?:LITHIUM\s+)?BATTER(?:Y|IES)\b|\bBATTER(?:Y|IES)\s+(?:REMOVED|NOT INCLUDED|EXCLUDED)\b/g;
 function runRule(r,d){
  const L=x=>x||[];
  if(L(r.countries).length&&!inC(r.countries,d.c))return null;
@@ -367,7 +369,7 @@ function runRule(r,d){
  let kw=[];
  if(L(r.keywords).length){const ks=r.keywords.map(k=>String(k).toUpperCase());
   if(r.keyword_mode==='only'){if(!onlyVague(d.items||'',ks))return null;kw=has(' '+(d.items||'')+' ',ks)}
-  else{kw=has(d.it||' '+(d.items||'')+' ',ks);if(!kw.length)return null}}
+  else{kw=has(String(d.it||' '+(d.items||'')+' ').replace(NOBAT,' '),ks);if(!kw.length)return null}}
  if(L(r.label_keywords).length){const raw=' '+String(d.raw||'').toUpperCase().replace(/\s+/g,' ')+' ';
   const lk=has(raw,r.label_keywords.map(k=>String(k).toUpperCase()));if(!lk.length)return null;kw=kw.concat(lk)}
  let reason=(r.reason||'').replace('{kw}',kw.join(', '));
@@ -426,6 +428,7 @@ function assess(d,doneSet){const res=evalp(d);
    add({lv:'warn',fix:'tick',id:'DPOST',memo:ep?'Y4PL':'F1211',t:'ตรวจว่าจ่าหน้าพิมพ์จาก D-Post Inter',r:'ระบบไม่เห็นคำว่า D-Post Inter บนจ่าหน้า · '+(ep?'ePacket ต้องจัดทำจ่าหน้าผ่าน D-Post Inter เท่านั้น ถ้าไม่ใช่ 4PL จะส่งคืน':'สิ่งของไป EU ดินแดนในเครือ EU และสหรัฐฯ ต้องจัดทำจ่าหน้าผ่าน D-Post Inter ทุกบริการ ใช้แบบพิมพ์ (ป.256, ป.180, CN22) ไม่ได้')});
   if(ep&&String(d.items||'').trim().length>50)
    add({lv:'warn',fix:'data',id:'DESC50',t:'คำสำแดงยาวเกิน 50 ตัวอักษร: ย่อชื่อสิ่งของให้สั้นลง',r:'ตอนนี้ยาว '+String(d.items).trim().length+' ตัวอักษร · 4PL ส่งคืนคำสำแดงที่ยาวเกิน 50 ตัวอักษร'})}
+ if(String(d.items||'').toUpperCase().search(NOBAT)>=0)res.splice(Math.max(0,res.findIndex(x=>x.lv!=='stop')),0,{lv:'warn',fix:'tick',id:'NOBAT',memo:'M3174',t:'เปิดตรวจว่าถอดแบตเตอรี่ออกแล้ว และเขียนบนกล่องว่า WITHOUT BATTERIES',r:'ถ้ามีแบตเตอรี่อยู่ข้างใน รับฝากไม่ได้ (ยกเว้น Courier Post ตามเงื่อนไข) · ถ้าตรวจพบด้วยเครื่องเอกซเรย์ จะส่งคืนที่ทำการต้นทาง และผู้ฝากขอคืนค่าบริการเต็มจำนวนไม่ได้'});
  const open=res.filter(x=>x.lv==='stop'||(x.lv==='warn'&&!doneSet.has(x.id))),stop=res.some(x=>x.lv==='stop');
  return {res,open,lv:stop?'stop':open.length?'warn':'ok'}}
 /* "อ่านเพิ่มเติม": details stay folded; what is open stays open while the checklist redraws */
