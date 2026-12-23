@@ -53,7 +53,7 @@ create table if not exists public.rules (
   ok_text text not null default '',          -- shown in green when the checks below all pass
   countries text[] not null default '{}',    -- empty = every country; 'EU' = the 27 EU members
   exclude_countries text[] not null default '{}',
-  services text[] not null default '{}',     -- empty = every service: EMS EPACKET EPACKET_DDP AIR CP CPP
+  services text[] not null default '{}',     -- empty = every service: EMS EPACKET EPACKET_DDP AIR SURF CP CPP
   keywords text[] not null default '{}',     -- if set, the rule fires only when an item name contains one
   require_value_gt0 boolean not null default false,
   require_currency text,
@@ -118,7 +118,7 @@ create table if not exists public.scans (
   source text,                                                    -- photo, sample, manual
   tracking text,                                                  -- S10 tracking number (no names or addresses)
   constraint scans_country_len check (country is null or char_length(country) <= 3),
-  constraint scans_service_ok check (service is null or service in ('EMS','EPACKET','EPACKET_ALLIN','EPACKET_DDP','AIR','CP','CPP','REG','ORD')),
+  constraint scans_service_ok check (service is null or service in ('EMS','EPACKET','EPACKET_ALLIN','EPACKET_DDP','AIR','SURF','CP','CPP','REG','ORD')),
   constraint scans_office_len check (char_length(coalesce(office,'')) <= 80),
   constraint scans_rules_len check (cardinality(rule_ids) <= 30),
   constraint scans_source_ok check (source is null or source in ('photo','sample','manual')),

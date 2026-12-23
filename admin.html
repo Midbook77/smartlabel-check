@@ -154,7 +154,7 @@ body.viewer #newRule,body.viewer #newMemo,body.viewer #shSave,body.viewer #shDel
 <label class="f w">เหตุผล (ใส่ {kw} แทนคำที่ตรวจพบ)<input id="f_reason"></label>
 <label class="f">ประเทศปลายทาง (คั่นด้วย , ว่าง = ทุกประเทศ, EU = 27 ประเทศ, EUT = ดินแดนในเครือ EU 8 แห่ง)<input id="f_countries" placeholder="US, EU"></label>
 <label class="f">ยกเว้นประเทศ<input id="f_exclude_countries"></label>
-<label class="f">บริการ (ว่าง = ทุกบริการ)<input id="f_services" placeholder="EMS, EPACKET, EPACKET_ALLIN, EPACKET_DDP, AIR, CP, CPP, REG, ORD"></label>
+<label class="f">บริการ (ว่าง = ทุกบริการ)<input id="f_services" placeholder="EMS, EPACKET, EPACKET_ALLIN, EPACKET_DDP, AIR, SURF, CP, CPP, REG, ORD"></label>
 <label class="f">คำในชื่อสิ่งของ (ว่าง = ไม่ใช้เงื่อนไขนี้)<input id="f_keywords" placeholder="TOY, DOLL"></label>
 <label class="f">วิธีจับคำในชื่อสิ่งของ<select id="f_keyword_mode"><option value="contains">มีคำนี้อยู่ในชื่อ</option><option value="only">ชื่อมีแต่คำกว้างๆ เหล่านี้ (เช่น GIFT)</option></select></label>
 <label class="f">ประเภทสิ่งของที่ใช้กฎนี้ (ว่าง = ทุกประเภท)<input id="f_categories" placeholder="gift, merch, sample, other, doc"></label>
@@ -211,7 +211,7 @@ const toast=t=>{const x=$('toast');x.textContent=t;x.style.display='block';clear
 const CFG=window.SLC_CONFIG||{};
 const sb=window.supabase?window.supabase.createClient(CFG.url,CFG.key):null;
 const OUT={ok:'ผ่านทันที',fix:'แก้แล้วผ่าน',stop:'ปฏิเสธ'};
-const SVC={EMS:'EMS World',EPACKET:'ePacket',EPACKET_ALLIN:'ePacket all-in',EPACKET_DDP:'ePacket DDP',AIR:'พัสดุทางอากาศ',CP:'Courier Post',CPP:'Courier Post Plus',REG:'ลงทะเบียน',ORD:'ธรรมดา'};
+const SVC={EMS:'EMS World',EPACKET:'ePacket',EPACKET_ALLIN:'ePacket all-in',EPACKET_DDP:'ePacket DDP',AIR:'พัสดุทางอากาศ',SURF:'พัสดุภาคพื้น',CP:'Courier Post',CPP:'Courier Post Plus',REG:'ลงทะเบียน',ORD:'ธรรมดา'};
 const dt=s=>new Date(s).toLocaleString('th-TH',{day:'numeric',month:'short',year:'2-digit',hour:'2-digit',minute:'2-digit'});
 let me=null,rules=[],scans=[],users=[];
 
