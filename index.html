@@ -310,7 +310,7 @@ body.out .tabs{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.8.11';
+const APP_VER='1.8.12';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -357,6 +357,8 @@ const inC=(l,c)=>{const e=expand(l);return e.includes(c)||(USF.includes(c)&&e.in
    where it applies (countries, services, keywords), then optional field checks. */
 let RULES=[];
 /* memo 3174: a device posted without its battery is allowed, so "WITHOUT BATTERIES" must not match the BATTERY keyword */
+/* D-Post Inter prints "Non-IOSS" when the sender has no IOSS number: that is not an IOSS number */
+const NONIOSS=/\bN[O0]N\s?[-–—_.]?\s?[I1L][O0]SS\b/g;
 const NOBAT=/\b(?:WITHOUT|W\/O|NO|EXCLUDING)\s+(?:ANY\s+)?(?:LITHIUM\s+)?BATTER(?:Y|IES)\b|\bBATTER(?:Y|IES)\s+(?:REMOVED|NOT INCLUDED|EXCLUDED)\b/g;
 function runRule(r,d){
  const L=x=>x||[];
@@ -368,7 +370,7 @@ function runRule(r,d){
  if(L(r.keywords).length){const ks=r.keywords.map(k=>String(k).toUpperCase());
   if(r.keyword_mode==='only'){if(!onlyVague(d.items||'',ks))return null;kw=has(' '+(d.items||'')+' ',ks)}
   else{kw=has(String(d.it||' '+(d.items||'')+' ').replace(NOBAT,' '),ks);if(!kw.length)return null}}
- if(L(r.label_keywords).length){const raw=' '+String(d.raw||'').toUpperCase().replace(/\s+/g,' ')+' ';
+ if(L(r.label_keywords).length){const raw=' '+String(d.raw||'').toUpperCase().replace(/\s+/g,' ').replace(NONIOSS,' ')+' ';
   const lk=has(raw,r.label_keywords.map(k=>String(k).toUpperCase()));if(!lk.length)return null;kw=kw.concat(lk)}
  let reason=(r.reason||'').replace('{kw}',kw.join(', '));
  /* a rule with a start date is only a blue heads-up before that day, then takes its real level */
@@ -418,8 +420,11 @@ function assess(d,doneSet){const res=evalp(d);
   if(d.c==='US'&&terr)add({lv:'warn',fix:'data',id:'US_TERR',t:'ที่อยู่เป็นดินแดนสหรัฐฯ แต่เลือกปลายทางเป็น USA: ให้ลูกค้าแก้ใน D-Post Inter',r:'ระบบเห็นคำว่า '+terr[0].trim()+' · D-Post Inter กำหนดให้ 13 ดินแดน (เช่น Alaska, Hawaii, Guam, Puerto Rico) และฐานทัพ APO/FPO เลือกชื่อปลายทางเฉพาะ ส่วน United States of America (USA) ใช้กับ 48 รัฐเท่านั้น'});
   if(/^LA/.test(trk)&&((USF.includes(d.c)&&d.c!=='US')||terr))
    add({lv:'stop',id:'LA_LI',t:'ปลายทางดินแดนสหรัฐฯ (Hawaii, Alaska, Guam, Puerto Rico ฯลฯ) หรือฐานทัพ APO/FPO ต้องใช้อักษร LI ไม่ใช่ LA',r:'เลขพัสดุนี้ขึ้นต้น LA · 4PL ส่งคืนกรณีนี้ทุกชิ้น ให้ลูกค้าออกเลขใหม่ใน D-Post Inter เป็นหมวด LI'});
-  if(d.s==='EPACKET_DDP'&&/IOSS/.test(R)){const m=R.match(/IOSS[^A-Z0-9]{0,8}([A-Z0-9]{4,16})/);if(!m||!/^IM\d{10}$/.test(m[1]))
+  if(d.s==='EPACKET_DDP'&&/IOSS/.test(R.replace(NONIOSS,' '))){const m=R.replace(NONIOSS,' ').match(/IOSS[^A-Z0-9]{0,8}([A-Z0-9]{4,16})/);if(!m||!/^IM\d{10}$/.test(m[1]))
    add({lv:'stop',id:'IOSS_FMT',t:'เลข IOSS ผิดรูปแบบ: ต้องเป็น IM ตามด้วยตัวเลข 10 หลัก',r:(m?'ระบบอ่านได้ '+m[1]+' · ':'')+'4PL ส่งคืนเพราะ IOSS ผิดรูปแบบ 154 ชิ้นใน ต.ค.–พ.ย. 2569 ให้ลูกค้าแก้ใน D-Post Inter'})}
+  /* D-Post Inter prints "M-PID, NS-PID" above the barcode of an ePacket DDP label once the PID is in the booking */
+  if(d.src==='photo'&&d.s==='EPACKET_DDP'&&d.cat!=='doc'&&R.trim()&&!/\b(?:M|N\s?S|S)\s?[-–—_.]?\s?P[I1L]D\b/.test(R))
+   add({lv:'warn',fix:'tick',id:'PID_LABEL',memo:'M3362',t:'ไม่พบข้อความ M-PID, NS-PID บนจ่าหน้า: ดูที่มุมขวาเหนือบาร์โค้ด',r:'ถ้ามีข้อความนี้บนจ่าหน้า ให้ติ๊กผ่านได้ (ระบบอาจอ่านไม่ออก) · ถ้าไม่มี ให้แจ้งผ่านลิงก์ No Booking รอสถานะ "Booking สำเร็จ" แล้วค่อยเขียน M-PID, NS-PID, S-PID (ถ้ามี) บนจ่าหน้า'});
   /* Friday Talk 11 Dec 2569: goods to EU 27 + its territories (PID) and to the US group (duties paid in advance) need a D-Post Inter label on every service; documents and other destinations may still use paper forms */
   const dpReq=ep||(d.cat!=='doc'&&(EU.includes(d.c)||EUT.includes(d.c)||USF.includes(d.c)));
   if(d.src==='photo'&&dpReq&&R.trim()&&!/D\s?-?\s?POST/.test(R))
