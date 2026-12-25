@@ -310,7 +310,7 @@ body.out .tabs{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.8.12';
+const APP_VER='1.8.13';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -393,6 +393,8 @@ function runRule(r,d){
  /* origin: a reminder only (blue, nothing to tick), as the counter asked */
  const oi=r.require_origin&&d.o!==r.require_origin?{lv:'info',id:r.id,memo:r.memo_id,t:(d.o?'origin บนจ่าหน้าเป็น '+d.o+': ':'ตรวจ origin บนจ่าหน้า: ')+'ต้องเป็น '+r.require_origin,r:reason}:null;
  if(!p.length&&oi)return oi;
+ /* the limit is in one currency but the label may use another: staff convert it (no exchange rate in the app) */
+ if(!p.length&&r.max_value!=null&&r.max_value_currency&&!r.require_currency&&d.v>0&&d.cur&&d.cur!==r.max_value_currency)return W(`เทียบค่าเงิน: ${d.v} ${d.cur} ต้องไม่เกิน ${r.max_value} ${r.max_value_currency}`,reason,'tick');
  if(!p.length){if(r.max_weight!=null&&!(d.w>0))return W('กรอกน้ำหนัก (กรัม) เพื่อตรวจเพดาน '+gram(r.max_weight)+' กรัม',reason,'data');return r.ok_text?O(r.ok_text):null}
  return out(r.title+': '+p.join(' · '))}
 
@@ -420,11 +422,15 @@ function assess(d,doneSet){const res=evalp(d);
   if(d.c==='US'&&terr)add({lv:'warn',fix:'data',id:'US_TERR',t:'ที่อยู่เป็นดินแดนสหรัฐฯ แต่เลือกปลายทางเป็น USA: ให้ลูกค้าแก้ใน D-Post Inter',r:'ระบบเห็นคำว่า '+terr[0].trim()+' · D-Post Inter กำหนดให้ 13 ดินแดน (เช่น Alaska, Hawaii, Guam, Puerto Rico) และฐานทัพ APO/FPO เลือกชื่อปลายทางเฉพาะ ส่วน United States of America (USA) ใช้กับ 48 รัฐเท่านั้น'});
   if(/^LA/.test(trk)&&((USF.includes(d.c)&&d.c!=='US')||terr))
    add({lv:'stop',id:'LA_LI',t:'ปลายทางดินแดนสหรัฐฯ (Hawaii, Alaska, Guam, Puerto Rico ฯลฯ) หรือฐานทัพ APO/FPO ต้องใช้อักษร LI ไม่ใช่ LA',r:'เลขพัสดุนี้ขึ้นต้น LA · 4PL ส่งคืนกรณีนี้ทุกชิ้น ให้ลูกค้าออกเลขใหม่ใน D-Post Inter เป็นหมวด LI'});
-  if(d.s==='EPACKET_DDP'&&/IOSS/.test(R.replace(NONIOSS,' '))){const m=R.replace(NONIOSS,' ').match(/IOSS[^A-Z0-9]{0,8}([A-Z0-9]{4,16})/);if(!m||!/^IM\d{10}$/.test(m[1]))
-   add({lv:'stop',id:'IOSS_FMT',t:'เลข IOSS ผิดรูปแบบ: ต้องเป็น IM ตามด้วยตัวเลข 10 หลัก',r:(m?'ระบบอ่านได้ '+m[1]+' · ':'')+'4PL ส่งคืนเพราะ IOSS ผิดรูปแบบ 154 ชิ้นใน ต.ค.–พ.ย. 2569 ให้ลูกค้าแก้ใน D-Post Inter'})}
-  /* D-Post Inter prints "M-PID, NS-PID" above the barcode of an ePacket DDP label once the PID is in the booking */
-  if(d.src==='photo'&&d.s==='EPACKET_DDP'&&d.cat!=='doc'&&R.trim()&&!/\b(?:M|N\s?S|S)\s?[-–—_.]?\s?P[I1L]D\b/.test(R))
-   add({lv:'warn',fix:'tick',id:'PID_LABEL',memo:'M3362',t:'ไม่พบข้อความ M-PID, NS-PID บนจ่าหน้า: ดูที่มุมขวาเหนือบาร์โค้ด',r:'ถ้ามีข้อความนี้บนจ่าหน้า ให้ติ๊กผ่านได้ (ระบบอาจอ่านไม่ออก) · ถ้าไม่มี ให้แจ้งผ่านลิงก์ No Booking รอสถานะ "Booking สำเร็จ" แล้วค่อยเขียน M-PID, NS-PID, S-PID (ถ้ามี) บนจ่าหน้า'});
+  /* the label prints only the word "IOSS" (no number) when the sender has one, so judge the format only when a number is really there */
+  if(d.s==='EPACKET_DDP'){const m=/\bIOSS\s*(?:NO\.?|NUMBER)?\s*[:#]\s*([A-Z0-9]{4,16})\b/.exec(R.replace(NONIOSS,' '))||/\b(IM\d{6,14})\b/.exec(R);if(m&&!/^IM\d{10}$/.test(m[1]))
+   add({lv:'stop',id:'IOSS_FMT',t:'เลข IOSS ผิดรูปแบบ: ต้องเป็น IM ตามด้วยตัวเลข 10 หลัก',r:'ระบบอ่านได้ '+m[1]+' · 4PL ส่งคืนเพราะ IOSS ผิดรูปแบบ 154 ชิ้นใน ต.ค.–พ.ย. 2569 ให้ลูกค้าแก้ใน D-Post Inter'})}
+  /* Friday Talk 24 Dec 2569: every label for goods to the EU must show "M-PID, NS-PID" and "IOSS" or "Non-IOSS" */
+  const ddp=d.s==='EPACKET_DDP',euGoods=d.src==='photo'&&d.cat!=='doc'&&R.trim()&&(EU.includes(d.c)||EUT.includes(d.c));
+  if(euGoods&&/^(EPACKET_DDP|EPACKET|EMS)$/.test(d.s)&&!/[I1L][O0]SS/.test(R))
+   add({lv:'warn',fix:'tick',id:'IOSS_LABEL',memo:'F2412',t:'ไม่พบคำว่า IOSS หรือ Non-IOSS บนจ่าหน้า: ตรวจด้วยตา',r:'จ่าหน้าสิ่งของไป EU ต้องมีคำใดคำหนึ่ง · ถ้ามีอยู่แล้ว ให้ติ๊กผ่านได้ (ระบบอาจอ่านไม่ออก) · ถ้าไม่มี ให้ลูกค้าแก้ใน D-Post Inter'});
+  if(euGoods&&/^(EPACKET_DDP|EPACKET|EMS|AIR|SURF)$/.test(d.s)&&!/\b(?:M|N\s?S|S)\s?[-–—_.]?\s?P[I1L]D\b/.test(R))
+   add({lv:'warn',fix:'tick',id:'PID_LABEL',memo:ddp?'M3362':'F2412',t:'ไม่พบข้อความ M-PID, NS-PID บนจ่าหน้า: '+(d.s==='EMS'?'ดูใกล้โลโก้ EMS ด้านบน':/^EPACKET/.test(d.s)?'ดูที่มุมขวาเหนือบาร์โค้ด':'ตรวจด้วยตา'),r:'ถ้ามีข้อความนี้บนจ่าหน้า ให้ติ๊กผ่านได้ (ระบบอาจอ่านไม่ออก) · '+(ddp?'ถ้าไม่มี ให้แจ้งผ่านลิงก์ No Booking รอสถานะ "Booking สำเร็จ" แล้วค่อยเขียน M-PID, NS-PID, S-PID (ถ้ามี) บนจ่าหน้า':'ถ้าไม่มี ให้แจ้งแก้ใน Salesforce แล้วส่งอีเมลถึง บร. (iosm@thailandpost.com) จากอีเมลของ ปณ. ลงนามโดย หน.ปณ. · รอ บร. ตอบกลับก่อน แล้วค่อยแก้บนจ่าหน้า')});
   /* Friday Talk 11 Dec 2569: goods to EU 27 + its territories (PID) and to the US group (duties paid in advance) need a D-Post Inter label on every service; documents and other destinations may still use paper forms */
   const dpReq=ep||(d.cat!=='doc'&&(EU.includes(d.c)||EUT.includes(d.c)||USF.includes(d.c)));
   if(d.src==='photo'&&dpReq&&R.trim()&&!/D\s?-?\s?POST/.test(R))
