@@ -249,6 +249,7 @@ body.out .tabs{display:none}
 <!-- History -->
 <section class="screen" id="s-hist" aria-label="ประวัติ">
 <div class="sec" style="margin-top:4px">ประวัติการตรวจ · แตะรายการเพื่อดูรูปและผลตรวจ</div>
+<p style="font-size:13px;color:var(--soft);margin:2px 0 8px;display:flex;gap:10px;align-items:center;justify-content:space-between"><span>รูปจ่าหน้าอยู่ในเครื่องนี้เท่านั้น แอปลบให้อัตโนมัติเมื่อครบ 30 วัน</span><button class="btn" id="hClear" type="button" style="flex:none">ล้างประวัติ</button></p>
 <ul class="hist" id="hist"></ul>
 </section>
 
@@ -294,7 +295,7 @@ body.out .tabs{display:none}
 <div style="display:flex;justify-content:space-between;align-items:center"><span class="sec" style="margin:0" id="hWhen"></span><button class="btn" id="hClose" style="min-height:40px">ปิด</button></div>
 <h3 id="hTitle"></h3><div id="hTag"></div>
 <div class="shot" id="hShot" hidden><div class="cap2"><span>รูปที่ถ่าย</span><span>แตะเพื่อขยาย</span></div><img id="hImg" alt="รูปจ่าหน้าที่ถ่ายไว้"></div>
-<p id="hNoShot" class="cap2" style="font-size:13px;color:var(--soft)" hidden>ไม่มีรูป (กรอกเอง หรือบันทึกก่อนแอปเวอร์ชันนี้)</p>
+<p id="hNoShot" class="cap2" style="font-size:13px;color:var(--soft)" hidden>ไม่มีรูป (กรอกเอง หรือรูปถูกลบแล้วเมื่อครบ 30 วัน)</p>
 <dl id="hMeta"></dl>
 <div class="sec">ผลตรวจตอนสแกน</div><ul id="hIss"></ul>
 </div></div>
@@ -310,7 +311,7 @@ body.out .tabs{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.8.15';
+const APP_VER='1.8.16';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -418,12 +419,13 @@ function runRule(r,d){
 /* ---------- state ---------- */
 let cur=null,batch=null,bItem=null;const done=new Set();let hist=[];
 try{hist=JSON.parse(localStorage.getItem('slc_hist')||'[]')}catch(e){hist=[]}
-const save=()=>{try{localStorage.setItem('slc_hist',JSON.stringify(hist.slice(0,50)))}catch(e){}};
+const HMAX=500;/* parcels kept on this device; if the browser's storage is full, keep the newest 150 */
+const save=()=>{try{localStorage.setItem('slc_hist',JSON.stringify(hist.slice(0,HMAX)))}catch(e){hist=hist.slice(0,150);try{localStorage.setItem('slc_hist',JSON.stringify(hist))}catch(e2){}}};
 const toast=t=>{const x=$('toast');x.textContent=t;x.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>x.style.display='none',2600)};
 
 function go(s){if(s!=='result'&&s!=='batch'&&bItem)leaveItem(true);if(s==='scan'&&typeof drawPend==='function')drawPend();document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('on',e.id==='s-'+s));
  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.s===(s==='result'||s==='batch'?'scan':s)));window.scrollTo(0,0)}
-document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{if(t.dataset.s==='scan'&&batch&&!bItem)go('batch');else if(t.dataset.s==='scan'&&cur)go('result');else go(t.dataset.s);if(t.dataset.s==='hist')drawHist()}));
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{if(t.dataset.s==='scan'&&batch&&!bItem)go('batch');else if(t.dataset.s==='scan'&&cur)go('result');else go(t.dataset.s);if(t.dataset.s==='hist'){hShow=50;drawHist()}}));
 
 function evalp(d){const r=RULES.map(x=>{const y=runRule(x,d);return y&&{...y,id:x.id,memo:x.memo_id||''}}).filter(Boolean);const rank={stop:0,warn:1,info:2,ok:3};return r.sort((a,b)=>rank[a.lv]-rank[b.lv])}
 function assess(d,doneSet){const res=evalp(d);
@@ -545,7 +547,7 @@ function finish(k){
  toast(k==='stop'?'บันทึก: ปฏิเสธรับฝาก':'บันทึก: รับฝากแล้ว '+(cur.trk||''));
  clearCur();drawStats();go('scan');
 }
-/* today's counters are kept apart from the history list, which holds only the last 50 parcels */
+/* today's counters are kept apart from the history list, which has a size limit */
 let dayN=null;function dayStats(){const td=new Date().toDateString();if(!dayN)try{dayN=JSON.parse(localStorage.getItem('slc_day')||'null')}catch(e){}
  if(!dayN||dayN.d!==td){dayN={d:td,ok:0,fix:0,stop:0};hist.forEach(h=>{if(h.d&&new Date(h.d).toDateString()===td)dayN[h.k]++})}return dayN}
 function countDay(k){dayStats()[k]++;try{localStorage.setItem('slc_day',JSON.stringify(dayN))}catch(e){}}
@@ -561,14 +563,25 @@ function shrink(url){return new Promise(ok=>{const im=new Image();im.onload=()=>
 function addHist(d,doneSet,k,url){const a=assess(d,doneSet),id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
  const iss=(d.firstIds?a.res.filter(x=>x.lv==='ok'||d.firstIds.includes(x.id)):a.res).map(x=>({lv:x.lv,t:x.t,memo:x.memo||'',did:doneSet.has(x.id)}));
  countDay(k);hist.unshift({id,d:new Date().toISOString(),t:new Date().toTimeString().slice(0,5),trk:d.trk||'—',c:d.c,s:d.s,k,items:d.items||'',hs:d.hs||'',v:d.v,cur:d.cur||'',o:d.o||'',w:d.w||0,iss,pic:!!url});
- const gone=hist.slice(50);hist=hist.slice(0,50);save();
+ const gone=hist.slice(HMAX);hist=hist.slice(0,HMAX);save();
  gone.forEach(h=>h.pic&&idbDo('readwrite',st=>st.delete(h.id)).catch(()=>{}));
  if(url)shrink(url).then(b=>b&&idbDo('readwrite',st=>st.put(b,id))).catch(()=>{}).finally(()=>{URL.revokeObjectURL(url);if($('s-hist').classList.contains('on'))drawHist()})}
+/* label photos show customer names and addresses: delete them 30 days after the check; the result line (no name or address) stays */
+const PIC_DAYS=30;
+async function purgePics(){const old=Date.now()-PIC_DAYS*864e5;let n=0;hist.forEach(h=>{if(h.pic&&!(new Date(h.d||0).getTime()>old)){h.pic=false;n++}});if(n)save();
+ try{const keep=new Set(hist.filter(h=>h.pic).map(h=>h.id)),keys=await idbDo('readonly',st=>st.getAllKeys())||[];
+  const gone=keys.filter(k=>!keep.has(k)&&!hist.some(h=>h.pic&&h.id===k));if(gone.length)await idbDo('readwrite',st=>{gone.forEach(k=>st.delete(k))})}catch(e){}
+ if(n&&$('s-hist').classList.contains('on'))drawHist();return n}
+purgePics();setInterval(purgePics,3600e3);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')purgePics()});
+let clearAsk=0;$('hClear').addEventListener('click',()=>{const b=$('hClear');if(!hist.length){toast('ยังไม่มีประวัติ');return}
+ if(Date.now()-clearAsk>4000){clearAsk=Date.now();b.textContent='แตะอีกครั้งเพื่อลบทั้งหมด';setTimeout(()=>{b.textContent='ล้างประวัติ'},4000);return}
+ clearAsk=0;b.textContent='ล้างประวัติ';dayStats();hist=[];save();idbDo('readwrite',st=>st.clear()).catch(()=>{});drawHist();toast('ลบประวัติและรูปในเครื่องนี้แล้ว')});
 let hUrls=[];
+let hShow=50;/* 50 rows at a time, so hundreds of photos are not opened at once */
 function drawHist(){hUrls.forEach(u=>URL.revokeObjectURL(u));hUrls=[];let day='';const td=new Date().toDateString();
- $('hist').innerHTML=hist.length?hist.map((h,i)=>{const dd=h.d?new Date(h.d).toDateString():td,lab=dd===td?'วันนี้':thd(ld(h.d));
+ $('hist').innerHTML=hist.length?hist.slice(0,hShow).map((h,i)=>{const dd=h.d?new Date(h.d).toDateString():td,lab=dd===td?'วันนี้':thd(ld(h.d));
   const head=lab!==day?(day=lab,`<li class="day">${esc(lab)}</li>`):'';
-  return head+`<li class="hrow" data-h="${i}" tabindex="0" role="button" aria-label="ดูรายละเอียด ${esc(h.trk)}"><span class="th" data-pic="${h.pic?esc(h.id):''}">${h.pic?'':'ไม่มีรูป'}</span><div><b>${esc(h.trk)}</b><br><small>${esc(h.t)} น. · ${esc(NAME[h.c]||h.c)} · ${esc(SVC[h.s]||h.s)}</small></div><span class="tag ${HL[h.k][1]}">${HL[h.k][0]}</span></li>`}).join(''):'<li class="empty" style="display:block;border:0">ยังไม่มีพัสดุที่ตรวจ</li>';
+  return head+`<li class="hrow" data-h="${i}" tabindex="0" role="button" aria-label="ดูรายละเอียด ${esc(h.trk)}"><span class="th" data-pic="${h.pic?esc(h.id):''}">${h.pic?'':'ไม่มีรูป'}</span><div><b>${esc(h.trk)}</b><br><small>${esc(h.t)} น. · ${esc(NAME[h.c]||h.c)} · ${esc(SVC[h.s]||h.s)}</small></div><span class="tag ${HL[h.k][1]}">${HL[h.k][0]}</span></li>`}).join('')+(hist.length>hShow?`<li style="display:block;border:0;text-align:center"><button class="btn" type="button" id="hMore">ดูเพิ่ม (อีก ${hist.length-hShow} ชิ้น)</button></li>`:''):'<li class="empty" style="display:block;border:0">ยังไม่มีพัสดุที่ตรวจ</li>';
  $('hist').querySelectorAll('[data-pic]').forEach(el=>{const id=el.dataset.pic;if(!id)return;idbDo('readonly',st=>st.get(id)).then(b=>{if(!b){el.textContent='ไม่มีรูป';return}const u=URL.createObjectURL(b);hUrls.push(u);el.outerHTML=`<img class="th" src="${u}" alt="">`}).catch(()=>{el.textContent='ไม่มีรูป'})})}
 let hUrl=null;
 function openHist(i){const h=hist[i];if(!h)return;
@@ -579,7 +592,7 @@ function openHist(i){const h=hist[i];if(!h)return;
  if(hUrl){URL.revokeObjectURL(hUrl);hUrl=null}$('hShot').hidden=true;$('hNoShot').hidden=!!h.pic;
  if(h.pic)idbDo('readonly',st=>st.get(h.id)).then(b=>{if(!b){$('hNoShot').hidden=false;return}hUrl=URL.createObjectURL(b);$('hImg').src=hUrl;$('hShot').hidden=false}).catch(()=>{$('hNoShot').hidden=false});
  $('hsheet').classList.add('on');$('hClose').focus()}
-$('hist').addEventListener('click',e=>{const r=e.target.closest('[data-h]');if(r)openHist(+r.dataset.h)});
+$('hist').addEventListener('click',e=>{if(e.target.id==='hMore'){hShow+=50;drawHist();return}const r=e.target.closest('[data-h]');if(r)openHist(+r.dataset.h)});
 $('hist').addEventListener('keydown',e=>{const r=e.target.closest('[data-h]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openHist(+r.dataset.h)}});
 $('hImg').addEventListener('click',()=>zoomSrc(hUrl));
 $('hClose').addEventListener('click',()=>$('hsheet').classList.remove('on'));
