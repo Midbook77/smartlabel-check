@@ -310,7 +310,7 @@ body.out .tabs{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.8.13';
+const APP_VER='1.8.14';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -360,6 +360,17 @@ let RULES=[];
 /* D-Post Inter prints "Non-IOSS" when the sender has no IOSS number: that is not an IOSS number */
 const NONIOSS=/\bN[O0]N\s?[-–—_.]?\s?[I1L][O0]SS\b/g;
 const NOBAT=/\b(?:WITHOUT|W\/O|NO|EXCLUDING)\s+(?:ANY\s+)?(?:LITHIUM\s+)?BATTER(?:Y|IES)\b|\bBATTER(?:Y|IES)\s+(?:REMOVED|NOT INCLUDED|EXCLUDED)\b/g;
+/* A prohibited word can sit in the name of an ordinary thing: TEA TOWEL, PLUSH ANIMAL, JELLY SHOES. When such an unclear word comes together with
+   a plain object or color word, the red rule becomes a yellow check. "GREEN TEA" stays red, and so do clear words (battery, gun, medicine, wood). */
+const THING='TOWEL|TOY|PLUSH|PLUSHIE|DOLL|STUFFED|SHOE|SANDAL|SLIPPER|BOOT|SOCK|HAT|CAP|SHIRT|T-SHIRT|TSHIRT|TEE|DRESS|PANTS|TROUSERS|SHORTS|SKIRT|JACKET|SWEATER|HOODIE|SCARF|APRON|PAJAMAS|COSTUME|PRINT|PRINTED|PATTERN|COLOR|COLOUR|COLORED|SHAPED|SHAPE|KEYCHAIN|KEYRING|KEY RING|STICKER|POSTER|CASE|COVER|COOKER|MAKER|GRINDER|CONTAINER|MUG|GLASS|TRAY|COASTER|MOLD|MOULD|TOTE|HANDBAG|BACKPACK|POUCH|PURSE|WALLET|NECKLACE|EARRING|BRACELET|BROOCH|PILLOW|CUSHION|BLANKET|CURTAIN|RUG|LAMP|CLOCK|BOOK|NOTEBOOK|PAINTING|FRAME|HOLDER|STAND|HANGER|BEAD|FABRIC|EMBROIDERY|MASK|HAIRPIN|HAIR CLIP';
+const UNCLEAR=Object.fromEntries('RICE NUT JELLY FISH ANIMAL SQUID MEAT FOOD CANDY COOKIE HONEY GRAIN CHOCOLATE SNACK BISCUIT SEED CREAM HORN SKULL INSECT BULB DRINK BEVERAGE CHILI CHILLI NOODLE SEAFOOD ENGINE RADIO JAM SPICE HERB GRAIN BEER WINE WHISKY WHISKEY'.split(' ').map(k=>[k,THING]));
+Object.assign(UNCLEAR,{TEA:THING+'|CUP|POT|SET|SPOON|KETTLE|STRAINER|INFUSER',COFFEE:THING+'|CUP|POT|SPOON|TABLE|FILTER|DRIPPER',PLANT:THING+'|POT|LABEL',BONE:THING+'|CHINA',FUR:THING+'|FAUX|FAKE',COSMETIC:'BAG|POUCH|CASE|MIRROR|ORGANIZER',
+ GOLD:'PLATED|COLOR|COLOUR|COLORED|TONE|PRINT|PRINTED|THREAD|EMBROIDERY',GUN:'METAL GREY|METAL GRAY|METAL COLOR|METAL WATCH'});
+UNCLEAR.RICE+='|BOWL|SPOON';UNCLEAR.FISH+='|BOWL|TANK|HOOK';
+const unclear=(k,part)=>!!UNCLEAR[k]&&new RegExp('(^|[^A-Z])(?:'+UNCLEAR[k]+')(S|ES)?(?=[^A-Z]|$)').test(part);
+/* devices that usually hold a lithium battery (rules R36/R36B): not their cases, straps or cables, and not when the label already talks about batteries */
+const ACCESS=/\b(CASE|COVER|BAG|SLEEVE|STICKER|STRAP|BAND|STAND|HOLDER|CABLE|FILM|PROTECTOR|MANUAL|TOY|KEYCHAIN|SKIN|TRIPOD|MOUNT)S?\b/;
+const PARTS=t=>String(t||'').toUpperCase().split(/,|&|\+|\/(?!O\b)|;|\bAND\b|\bWITH\b(?! *OUT)/).map(x=>x.trim()).filter(Boolean);
 function runRule(r,d){
  const L=x=>x||[];
  if(L(r.countries).length&&!inC(r.countries,d.c))return null;
@@ -368,10 +379,15 @@ function runRule(r,d){
  if(L(r.categories).length&&!r.categories.includes(d.cat))return null;
  let kw=[];
  if(L(r.keywords).length){const ks=r.keywords.map(k=>String(k).toUpperCase());
-  if(r.keyword_mode==='only'){if(!onlyVague(d.items||'',ks))return null;kw=has(' '+(d.items||'')+' ',ks)}
-  else{kw=has(String(d.it||' '+(d.items||'')+' ').replace(NOBAT,' '),ks);if(!kw.length)return null}}
+  if(r.keyword_mode==='only'){if(!String(d.items||'').split(', ').some(x=>onlyVague(x,ks)))return null;kw=has(' '+(d.items||'')+' ',ks)}
+  else{kw=has(String(d.it||' '+(d.items||'')+' ').replace(NOBAT,' '),ks);if(!kw.length)return null;
+   if(/^R36/.test(r.id)){if(/BATTER/.test(String(d.items||'').toUpperCase()))return null;kw=[...new Set(PARTS(d.items).filter(x=>!ACCESS.test(x)).flatMap(x=>has(x,ks)))];if(!kw.length)return null}
+   if(r.level==='stop'&&!L(r.label_keywords).length){const P=PARTS(d.items),soft=kw.filter(k=>{const at=P.filter(x=>has(x,[k]).length);return at.length&&at.every(x=>unclear(k,x))});
+    if(soft.length&&soft.length===kw.length)return W('ตรวจว่าไม่ใช่ของต้องห้ามจริง: พบคำว่า '+soft.join(', ')+' ใน "'+P.filter(x=>has(x,soft).length).join(', ')+'"','ชื่อนี้น่าจะเป็นของใช้ ไม่ใช่ของต้องห้าม เปิดดูของจริงแล้วติ๊กผ่านได้ · ถ้าเป็นของต้องห้ามจริง ให้ปฏิเสธรับฝากหรือเปลี่ยนบริการ','tick');
+    kw=kw.filter(k=>!soft.includes(k))}}}
  if(L(r.label_keywords).length){const raw=' '+String(d.raw||'').toUpperCase().replace(/\s+/g,' ').replace(NONIOSS,' ')+' ';
-  const lk=has(raw,r.label_keywords.map(k=>String(k).toUpperCase()));if(!lk.length)return null;kw=kw.concat(lk)}
+  /* a P.O. box or APO in the sender's address is not the destination */
+  const to=raw.search(/\bTO\s*[:;]/),rcv=to>0?raw.slice(to):raw,lk=r.label_keywords.map(k=>String(k).toUpperCase()).filter(k=>has(/BOX|^(APO|FPO|DPO)$/.test(k)?rcv:raw,[k]).length);if(!lk.length)return null;kw=kw.concat(lk)}
  let reason=(r.reason||'').replace('{kw}',kw.join(', '));
  /* a rule with a start date is only a blue heads-up before that day, then takes its real level */
  const lvl=r.starts_on&&r.level_on_start?(todayISO()>=r.starts_on?r.level_on_start:'info'):r.level;
@@ -418,7 +434,7 @@ function assess(d,doneSet){const res=evalp(d);
  if(d.src==='photo'&&/D\s?-?\s?POST/.test(String(d.raw||'').toUpperCase())){const i=res.findIndex(x=>x.id==='R24');if(i>=0)res.splice(i,1)}
  /* checks from the 4PL return lists (Oct–Nov 2569) that need the tracking prefix or the raw label text */
  {const R=' '+String(d.raw||'').toUpperCase().replace(/\s+/g,' ')+' ',trk=String(d.trk||'').toUpperCase(),ep=/^EPACKET/.test(d.s||''),add=o=>{const at=res.findIndex(x=>x.lv!=='stop');res.splice(o.lv==='stop'?0:(at<0?res.length:at),0,{memo:'Y4PL',...o})};
-  const terr=/\bHAWAII\b|\bALASKA\b|\bPUERTO RICO\b|\bGUAM\b|\bSAIPAN\b|\bAMERICAN SAMOA\b|\b(APO|FPO|DPO)\b|\b(HI|AK)\s*,?\s*9\d{4}\b|\b(PR|VI)\s*,?\s*00\d{3}\b|\b(GU|MP)\s*,?\s*969\d{2}\b/.exec(R);
+  const terr=/\bHAWAII\b|\bALASKA\b|\bPUERTO RICO\b|\bGUAM\b|\bSAIPAN\b|\bAMERICAN SAMOA\b|\b(APO|FPO|DPO)\b|\b(HI|AK)\s*,?\s*9\d{4}\b|\b(PR|VI)\s*,?\s*00\d{3}\b|\b(GU|MP)\s*,?\s*969\d{2}\b/.exec(R.search(/CN ?22/)>150?R.slice(0,R.search(/CN ?22/)):R);
   if(d.c==='US'&&terr)add({lv:'warn',fix:'data',id:'US_TERR',t:'ที่อยู่เป็นดินแดนสหรัฐฯ แต่เลือกปลายทางเป็น USA: ให้ลูกค้าแก้ใน D-Post Inter',r:'ระบบเห็นคำว่า '+terr[0].trim()+' · D-Post Inter กำหนดให้ 13 ดินแดน (เช่น Alaska, Hawaii, Guam, Puerto Rico) และฐานทัพ APO/FPO เลือกชื่อปลายทางเฉพาะ ส่วน United States of America (USA) ใช้กับ 48 รัฐเท่านั้น'});
   if(/^LA/.test(trk)&&((USF.includes(d.c)&&d.c!=='US')||terr))
    add({lv:'stop',id:'LA_LI',t:'ปลายทางดินแดนสหรัฐฯ (Hawaii, Alaska, Guam, Puerto Rico ฯลฯ) หรือฐานทัพ APO/FPO ต้องใช้อักษร LI ไม่ใช่ LA',r:'เลขพัสดุนี้ขึ้นต้น LA · 4PL ส่งคืนกรณีนี้ทุกชิ้น ให้ลูกค้าออกเลขใหม่ใน D-Post Inter เป็นหมวด LI'});
@@ -435,8 +451,10 @@ function assess(d,doneSet){const res=evalp(d);
   const dpReq=ep||(d.cat!=='doc'&&(EU.includes(d.c)||EUT.includes(d.c)||USF.includes(d.c)));
   if(d.src==='photo'&&dpReq&&R.trim()&&!/D\s?-?\s?POST/.test(R))
    add({lv:'warn',fix:'tick',id:'DPOST',memo:ep?'Y4PL':'F1211',t:'ตรวจว่าจ่าหน้าพิมพ์จาก D-Post Inter',r:'ระบบไม่เห็นคำว่า D-Post Inter บนจ่าหน้า · '+(ep?'ePacket ต้องจัดทำจ่าหน้าผ่าน D-Post Inter เท่านั้น ถ้าไม่ใช่ 4PL จะส่งคืน':'สิ่งของไป EU ดินแดนในเครือ EU และสหรัฐฯ ต้องจัดทำจ่าหน้าผ่าน D-Post Inter ทุกบริการ ใช้แบบพิมพ์ (ป.256, ป.180, CN22) ไม่ได้')});
-  if(ep&&String(d.items||'').trim().length>50)
-   add({lv:'warn',fix:'data',id:'DESC50',t:'คำสำแดงยาวเกิน 50 ตัวอักษร: ย่อชื่อสิ่งของให้สั้นลง',r:'ตอนนี้ยาว '+String(d.items).trim().length+' ตัวอักษร · 4PL ส่งคืนคำสำแดงที่ยาวเกิน 50 ตัวอักษร'})}
+  const longest=Math.max(0,...String(d.items||'').split(', ').map(x=>x.trim().length));if(ep&&longest>50)
+   add({lv:'warn',fix:'data',id:'DESC50',t:'คำสำแดงยาวเกิน 50 ตัวอักษร: ย่อชื่อสิ่งของให้สั้นลง',r:'ตอนนี้ยาว '+longest+' ตัวอักษร · 4PL ส่งคืนคำสำแดงที่ยาวเกิน 50 ตัวอักษร'})}
+ /* no item name means none of the prohibited-goods words were checked: never let that pass silently */
+ if(d.cat!=='doc'&&!/[A-Zก-๙]{2}/i.test(d.items||'')){const at=res.findIndex(x=>x.lv!=='stop');res.splice(at<0?res.length:at,0,{lv:'warn',fix:'data',id:'NO_ITEM',t:'อ่านชื่อสิ่งของไม่ได้: กรอกชื่อสิ่งของจาก CN22/CN23',r:'ถ้าไม่มีชื่อสิ่งของ ระบบตรวจสิ่งของต้องห้ามและต้องกำกัดให้ไม่ได้'})}
  if(String(d.items||'').toUpperCase().search(NOBAT)>=0)res.splice(Math.max(0,res.findIndex(x=>x.lv!=='stop')),0,{lv:'warn',fix:'tick',id:'NOBAT',memo:'M3174',t:'เปิดตรวจว่าถอดแบตเตอรี่ออกแล้ว และเขียนบนกล่องว่า WITHOUT BATTERIES',r:'ถ้ามีแบตเตอรี่อยู่ข้างใน รับฝากไม่ได้ (ยกเว้น Courier Post ตามเงื่อนไข) · ถ้าตรวจพบด้วยเครื่องเอกซเรย์ จะส่งคืนที่ทำการต้นทาง และผู้ฝากขอคืนค่าบริการเต็มจำนวนไม่ได้'});
  const open=res.filter(x=>x.lv==='stop'||(x.lv==='warn'&&!doneSet.has(x.id))),stop=res.some(x=>x.lv==='stop');
  return {res,open,lv:stop?'stop':open.length?'warn':'ok'}}
@@ -522,7 +540,11 @@ function finish(k){
  toast(k==='stop'?'บันทึก: ปฏิเสธรับฝาก':'บันทึก: รับฝากแล้ว '+(cur.trk||''));
  clearCur();drawStats();go('scan');
 }
-function drawStats(){const td=new Date().toDateString(),today=hist.filter(h=>!h.d||new Date(h.d).toDateString()===td),n=k=>today.filter(h=>h.k===k).length;
+/* today's counters are kept apart from the history list, which holds only the last 50 parcels */
+let dayN=null;function dayStats(){const td=new Date().toDateString();if(!dayN)try{dayN=JSON.parse(localStorage.getItem('slc_day')||'null')}catch(e){}
+ if(!dayN||dayN.d!==td){dayN={d:td,ok:0,fix:0,stop:0};hist.forEach(h=>{if(h.d&&new Date(h.d).toDateString()===td)dayN[h.k]++})}return dayN}
+function countDay(k){dayStats()[k]++;try{localStorage.setItem('slc_day',JSON.stringify(dayN))}catch(e){}}
+function drawStats(){const D=dayStats(),n=k=>D[k],today={length:D.ok+D.fix+D.stop};
  $('stats').innerHTML=[['ตรวจแล้ว',today.length,'var(--ink)'],['ผ่านทันที',n('ok'),'var(--ok)'],['แก้แล้วผ่าน',n('fix'),'#a06c00'],['ปฏิเสธ',n('stop'),'var(--stop)']]
   .map(s=>`<div class="stat"><b style="color:${s[2]}">${s[1]}</b><span>${s[0]}</span></div>`).join('')}
 /* history: each checked parcel, with its photo kept on this device only (IndexedDB) */
@@ -533,7 +555,7 @@ const idbDo=(mode,fn)=>idb().then(db=>new Promise((ok,no)=>{const tx=db.transact
 function shrink(url){return new Promise(ok=>{const im=new Image();im.onload=()=>{const m=1400,k=Math.min(1,m/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>ok(b),'image/jpeg',.72)};im.onerror=()=>ok(null);im.src=url})}
 function addHist(d,doneSet,k,url){const a=assess(d,doneSet),id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
  const iss=(d.firstIds?a.res.filter(x=>x.lv==='ok'||d.firstIds.includes(x.id)):a.res).map(x=>({lv:x.lv,t:x.t,memo:x.memo||'',did:doneSet.has(x.id)}));
- hist.unshift({id,d:new Date().toISOString(),t:new Date().toTimeString().slice(0,5),trk:d.trk||'—',c:d.c,s:d.s,k,items:d.items||'',hs:d.hs||'',v:d.v,cur:d.cur||'',o:d.o||'',w:d.w||0,iss,pic:!!url});
+ countDay(k);hist.unshift({id,d:new Date().toISOString(),t:new Date().toTimeString().slice(0,5),trk:d.trk||'—',c:d.c,s:d.s,k,items:d.items||'',hs:d.hs||'',v:d.v,cur:d.cur||'',o:d.o||'',w:d.w||0,iss,pic:!!url});
  const gone=hist.slice(50);hist=hist.slice(0,50);save();
  gone.forEach(h=>h.pic&&idbDo('readwrite',st=>st.delete(h.id)).catch(()=>{}));
  if(url)shrink(url).then(b=>b&&idbDo('readwrite',st=>st.put(b,id))).catch(()=>{}).finally(()=>{URL.revokeObjectURL(url);if($('s-hist').classList.contains('on'))drawHist()})}
@@ -583,7 +605,7 @@ $('service').innerHTML='<option value="">— เลือก —</option>'+SERVI
 const F=['trk','country','service','items','value','currency','origin','category'];
 function openSheet(note){const d=cur||{};$('shNote').textContent=note||'ตรวจสิ่งที่ระบบอ่านได้ แก้ถ้าไม่ถูกต้อง';
  $('trk').value=d.trk||'';$('country').value=d.c||'';$('service').value=d.s||'';$('items').value=d.items||'';$('value').value=isNaN(d.v)?'':d.v;
- $('currency').value=d.cur||'USD';$('origin').value=d.o||'';$('weight').value=d.w>0?Math.round(d.w*1000):'';$('category').value=d.cat||'gift';$('company').checked=!!d.co;$('shRaw').hidden=!d.raw;$('shRaw').open=false;$('shRawT').textContent=(d.raw||'').trim();$('sheet').classList.add('on');$('country').focus()}
+ if(d.cur&&![...$('currency').options].some(o=>o.value===d.cur||o.text===d.cur))$('currency').add(new Option(d.cur,d.cur));$('currency').value=d.cur||'USD';$('origin').value=d.o||'';$('weight').value=d.w>0?Math.round(d.w*1000):'';$('category').value=d.cat||'gift';$('company').checked=!!d.co;$('shRaw').hidden=!d.raw;$('shRaw').open=false;$('shRawT').textContent=(d.raw||'').trim();$('sheet').classList.add('on');$('country').focus()}
 const closeSheet=()=>$('sheet').classList.remove('on');
 $('trk').addEventListener('input',()=>{const s=svcFromTrk($('trk').value);if(s&&(!$('service').value||$('service').dataset.auto==='1')){$('service').value=s;$('service').dataset.auto='1';
  $('shNote').textContent=`เลือกบริการให้จากเลขพัสดุ: ${$('trk').value.trim().slice(0,2).toUpperCase()} = ${SVC[s]}`}});
@@ -595,7 +617,9 @@ $('shOk').addEventListener('click',()=>{
  const d={trk:$('trk').value.trim().toUpperCase(),c:$('country').value,s:$('service').value,items:$('items').value.trim().toUpperCase(),v:parseFloat($('value').value),
   cur:$('currency').value,o:$('origin').value.trim().toUpperCase(),cat:$('category').value,co:$('company').checked,w:parseFloat($('weight').value)/1000};
  if(!d.c||!d.s){$('shNote').textContent='กรุณาเลือกประเทศปลายทางและบริการ';return}
- d.it=' '+d.items+' ';const first=cur&&cur.firstLv,ids=cur&&cur.firstIds;d.via=(cur&&cur.via)||(shot?'photo':'manual');if(cur){d.src=cur.src;d.hs=cur.hs;d.raw=cur.raw||''}else if(shot)d.src='photo';cur=d;if(first){cur.firstLv=first;cur.firstIds=ids}closeSheet();drawResult();go('result')});
+ d.it=' '+d.items+' ';const first=cur&&cur.firstLv,ids=cur&&cur.firstIds;d.via=(cur&&cur.via)||(shot?'photo':'manual');if(cur){d.src=cur.src;d.hs=cur.hs;d.raw=cur.raw||'';d.trks=cur.trks;d.dests=cur.dests;
+  /* a tick belongs to the data it was made for: after a change, ask again */
+  const diff=['c','s','items','cur','cat'].some(k=>(cur[k]||'')!==(d[k]||''))||[['v',1],['w',1e3]].some(([k,f])=>Math.round((cur[k]||0)*f)!==Math.round((d[k]||0)*f));if(diff&&done.size){done.clear();toast('ข้อมูลเปลี่ยน ให้ติ๊กตรวจใหม่')}}else if(shot)d.src='photo';cur=d;if(first){cur.firstLv=first;cur.firstIds=ids}closeSheet();drawResult();go('result')});
 $('manual').addEventListener('click',()=>{cur=null;done.clear();OPEN.clear();setShot(null);drawPend();openSheet('กรอกข้อมูลจากจ่าหน้า')});
 
 /* ---------- tracking number (UPU S10 check digit) ---------- */
@@ -609,33 +633,51 @@ function findTrk(T){
   const f=w.slice(0,2)+w.slice(2,11).replace(/[OQDC]/g,'0').replace(/[IL]/g,'1').replace(/S/g,'5').replace(/B/g,'8').replace(/A/g,'4').replace(/Z/g,'2').replace(/G/g,'6')+'TH';
   if(s10ok(f))return f}
  return ''}
+/* 1,250.00 and 1,250 are thousands; 12,50 is a decimal comma */
+function num(t){t=String(t).replace(/[.,]+$/,'');const c=t.lastIndexOf(','),d=t.lastIndexOf('.');
+ if(c>=0&&d>=0)t=c>d?t.replace(/\./g,'').replace(',','.'):t.replace(/,/g,'');
+ else if(c>=0)t=/^\d{1,3}(,\d{3})+$/.test(t)?t.replace(/,/g,''):t.replace(',','.');
+ return parseFloat(t)}
+const CURS='USD|EUR|THB|GBP|AUD|CAD|JPY|CNY|SGD|CHF|SEK|DKK|NOK|HKD|KRW|NZD';
+/* CN22 table: every row is one item (name, origin, qty, weight, value); a line without numbers continues the name above it */
+function cnRows(text,okCode){const L=text.toUpperCase().split(/\n/).map(x=>x.replace(/\s+/g,' ').trim());let a=-1;
+ L.forEach((x,i)=>{if(/DESCRIPTION|HS TARIFF|\(IN KG|^OF CONTENTS?\b/.test(x))a=i});if(a<0)return [];
+ const rows=[];let pre='';
+ for(const x of L.slice(a+1)){if(/^\W*TOTAL\b|UNDERSIGNED/.test(x))break;
+  const m=/^[^A-Z0-9]*(.*?[A-Z0-9%)].*?)\s+(\d{1,4})\s+(\d+(?:[.,]\d+)?)\s+(\d[\d.,]*)\s*([A-Z]{3})?\b/.exec(x);
+  if(m&&/[A-Z]{2}/.test(m[1])){rows.push({n:(pre+' '+m[1]).trim(),w:num(m[3])});pre=''}
+  else if(/[A-Z]{3}/.test(x)){if(rows.length)rows[rows.length-1].n+=' '+x;else pre+=' '+x}}
+ return rows.map(r=>{let o='';const n=r.n.replace(/\s([A-Z]{2})(?=\s|$)/g,(all,k)=>{if(!o&&okCode(k)&&(new RegExp('\\s'+k+'$').test(r.n)||k==='TH')){o=k;return ''}return all});return {...r,n:n.trim(),o}})}
 /* ---------- OCR text -> fields (tuned to Dpost Inter CN22 labels) ---------- */
 function parse(text){
  const T=' '+text.toUpperCase().replace(/\s+/g,' ')+' ';
  const codes=new Set(COUNTRIES.map(c=>c[0]));let c='';
- const dests=new Set();for(const m of T.matchAll(/\(([A-Z]{2})\)/g))if(m[1]!=='TH'&&codes.has(m[1])&&!/WEIGHT|WT|NET|GROSS|QTY|VALUE|TEL|PHONE/.test(T.slice(Math.max(0,m.index-14),m.index))){c=m[1];dests.add(m[1])}
- if(!c){let pos=-1;for(const [code,,names] of COUNTRIES)for(const n of names){const i=T.lastIndexOf(n);if(i>pos){pos=i;c=code}}}
+ const dests=new Set();for(const m of T.matchAll(/\(([A-Z]{2})\)/g))if(m[1]!=='TH'&&codes.has(m[1])&&!/WEIGHT|WT|NET|GROSS|QTY|VALUE|TEL|PHONE/.test(T.slice(Math.max(0,m.index-14),m.index))&&!/PID\s*[:=]?[^()]{0,40}$/.test(T.slice(Math.max(0,m.index-50),m.index).replace(/M-PID, NS-PID/g,''))){c=m[1];dests.add(m[1])}
+ /* no "(FR)" code: look for the country name as a whole word (UK must not match UKRAINE, USA not LAUSANNE), in the address part first */
+ if(!c){const cut=T.search(/CN ?2[23]|DESCRIPTION/),find=t=>{let pos=-1,r='';for(const [code,,names] of COUNTRIES)for(const n of names){const re=new RegExp('(?:^|[^A-Z])'+n.trim().replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+(n==='CZECH'?'(?:IA)?':'')+'(?=[^A-Z]|$)','g');for(const m of t.matchAll(re))if(m.index>pos){pos=m.index;r=code}}return r};
+  c=(cut>0&&find(T.slice(0,cut)))||find(T.replace(/MADE IN [A-Z]+|ORIGIN[^A-Z]{0,6}[A-Z]+/g,' '))}
  let s='';if(/COURIER\s*POST\s*PLUS/.test(T))s='CPP';else if(/COURIER\s*POST/.test(T))s='CP';else if(/E-?\s?PACKET\s*DDP/.test(T))s='EPACKET_DDP';
  else if(/E-?\s?PACKET\s*ALL-?\s?IN/.test(T))s='EPACKET_ALLIN';else if(/E-?\s?PACKET/.test(T))s='EPACKET';else if(/\bEMS\b/.test(T))s='EMS';
  let v=NaN,cu='USD';
- const m1=T.match(/TOTAL VALUE[^0-9]{0,6}([0-9]+(?:[.,][0-9]+)?)\s*(USD|EUR|THB)?/)||T.match(/([0-9]+(?:[.,][0-9]+)?)\s*(USD|EUR|THB)\b/);
- const m2=T.match(/(USD|EUR|THB|\$|€)\s*([0-9]+(?:[.,][0-9]+)?)/);
- if(m1){v=parseFloat(m1[1].replace(',','.'));if(m1[2])cu=m1[2]}else if(m2){cu=m2[1]==='$'?'USD':m2[1]==='€'?'EUR':m2[1];v=parseFloat(m2[2].replace(',','.'))}
+ const m1=T.match(new RegExp('TOTAL VALUE[^0-9]{0,6}([0-9][0-9.,]*)\\s*('+CURS+')?\\b'))||T.match(new RegExp('([0-9][0-9.,]*)\\s*('+CURS+')\\b'));
+ const m2=T.match(new RegExp('('+CURS+'|\\$|€)\\s*([0-9][0-9.,]*)'));
+ if(m1){v=num(m1[1]);if(m1[2])cu=m1[2]}else if(m2){cu=m2[1]==='$'?'USD':m2[1]==='€'?'EUR':m2[1];v=num(m2[2])}
  let items='',o='';
  let line=T.match(/([A-Z][A-Z \-]{2,40}?)\s+(TH|CN|US|JP)\s+[0-9OI]/);
  const im=T.match(/(?:DESCRIPTION|CONTENTS?)[^A-Z]{0,4}([A-Z0-9 ,\-]{2,60}?)(?= QTY| QUANTITY| VALUE| WEIGHT| HS| ORIGIN| COUNTRY| CATEGORY| TOTAL|$)/);
  const okCode=x=>x==='TH'||codes.has(x);
  if(line&&/\b(ORIGIN|COUNTRY|GOODS)\b/.test(line[1]))line=null;
- if(line){items=line[1].replace(/^.*\bCONTENTS?\b\s*/,'').replace(/^.*\b(GIFT|MERCHANDISE|OTHER|DOCUMENTS|SAMPLE)\b\s*/,'').trim();o=line[2]}else if(im)items=im[1].trim();
+ if(line){items=line[1].replace(/^.*\bCONTENTS?\b\s*/,'').replace(/^.*\b(GIFT|MERCHANDISE|OTHER|DOCUMENTS|SAMPLE)\b\s*/,'').trim();o=line[2]}else if(im&&!/^(QTY|QUANTITY|WEIGHT|VALUE|HS|NO|IN KG)\b/.test(im[1].trim()))items=im[1].trim();
  if(!o)for(const m of T.matchAll(/ORIGIN(?: OF GOODS?)?[^A-Z]{0,6}([A-Z]{2})\b/g))if(okCode(m[1])){o=m[1];break}
  if(!o&&/ORIGIN(?: OF GOODS?)?[^A-Z]{0,6}THAILAND\b/.test(T))o='TH';
- const hm=T.match(/(?:USD|EUR|THB)\s+(\d{6,10})\b/)||T.match(/HS[^0-9]{0,12}(\d{6,10})/);
+ const cn=cnRows(String(text),okCode);if(cn.length){items=cn.map(r=>r.n).join(', ');o=(cn.find(r=>r.o)||{}).o||o}
+ const hm=T.match(/(?:USD|EUR|THB|GBP|AUD|CAD|JPY|SGD|CHF)\s+(\d{6,10})\b/)||T.match(/HS[^0-9]{0,12}(\d{6,10})/);
  const toPart=T.slice(Math.max(T.lastIndexOf(' TO'),0));
  const co=/\b(CO\.?,? ?LTD|COMPANY|CORP|INC\.?|LLC|GMBH|SARL|LIMITED|SHOP|STORE)\b/.test(toPart);
  const cat=/☑ ?MERCHANDISE|MERCHANDISE/.test(T)&&!/☑ ?GIFT/.test(T)?'merch':/\bGIFT\b/.test(T)?'gift':/DOCUMENT/.test(T)?'doc':'other';
  let w=NaN;const wm=T.match(/GROSS WEIGHT[^0-9]{0,8}([0-9]+(?:[.,][0-9]+)?)/)||T.match(/WEIGHT[^0-9]{0,10}([0-9]+(?:[.,][0-9]+)?)\s*KG/);
  const wl=T.match(/[A-Z][A-Z \-]{2,40}?\s+(?:TH|CN|US|JP)\s+\d{1,4}\s+([0-9]+[.,][0-9]+)\s/);
- if(wm)w=parseFloat(wm[1].replace(',','.'));else if(wl)w=parseFloat(wl[1].replace(',','.'));/* CN22 weight column is the weight of that line, not per piece */
+ if(wm)w=parseFloat(wm[1].replace(',','.'));else if(cn.length)w=+cn.reduce((t,r)=>t+(r.w||0),0).toFixed(4);else if(wl)w=parseFloat(wl[1].replace(',','.'));/* CN22 weight column is the weight of that line, not per piece */
  const trk=findTrk(T),ps=svcFromTrk(trk);if(ps)s=ps;
  return{trk,trks:findAllTrk(T),dests:[...dests],c,s,items,it:' '+items+' ',v,cur:cu,o,co,cat,hs:hm?hm[1]:'',w:w>0&&w<100?w:NaN,raw:String(text)};
 }
@@ -869,8 +911,10 @@ let pending=[];try{pending=JSON.parse(localStorage.getItem('slc_pending')||'[]')
 const savePending=()=>{try{localStorage.setItem('slc_pending',JSON.stringify(pending.slice(-500)))}catch(e){}};
 let flushing=false;
 async function flushScans(){if(!sb||!pending.length||flushing)return;flushing=true;const rows=pending.slice(),sc=rows.filter(r=>!r._fb),fb=rows.filter(r=>r._fb).map(({_fb,...r})=>r);
- let ok=false;try{let e1=null,e2=null;if(sc.length)({error:e1}=await sb.from('scans').insert(sc));if(!e1&&fb.length)({error:e2}=await sb.from('scan_feedback').insert(fb));
-  if(!e1&&!e2){ok=true;pending=pending.slice(rows.length);savePending()}}finally{flushing=false}
+ /* one refused or already-saved row must not block the rest: 23505 = saved before (answer lost), other 22/23 codes = the row can never be saved */
+ const put=async(tb,list)=>{if(!list.length)return true;const {error}=await sb.from(tb).insert(list);if(!error)return true;if(!/^2[23]/.test(String(error.code||'')))return false;
+  if(list.length===1)return true;for(const r of list)if(!await put(tb,[r]))return false;return true};
+ let ok=false;try{if(await put('scans',sc)&&await put('scan_feedback',fb)){ok=true;pending=pending.slice(rows.length);savePending()}}catch(e){}finally{flushing=false}
  if(ok&&pending.length)flushScans()}
 /* weights are kept in kg inside (rules use kg); staff see and type grams */
 function todayISO(){const d=new Date(Date.now()+7*3600e3);return d.toISOString().slice(0,10)}
