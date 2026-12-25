@@ -78,6 +78,7 @@ html[data-theme=dark] .rid:hover{color:#9db4f2}html[data-theme=dark] #rsheet dt{
 html[data-theme=dark] .sheet{background:rgba(0,0,0,.6)}
 #theme{min-width:40px;padding:6px 10px}
 body.viewer #newRule,body.viewer #newMemo,body.viewer #shSave,body.viewer #shDel,body.viewer #mSave,body.viewer nav [data-p=users],body.viewer nav [data-p=audit]{display:none!important}
+#picBox[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -113,6 +114,7 @@ body.viewer #newRule,body.viewer #newMemo,body.viewer #shSave,body.viewer #shDel
 </div>
 <div class="card" style="margin-top:16px"><div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;justify-content:space-between"><h2 style="margin:0">รายการที่สแกน <span class="muted" id="listN" style="font-size:14px;font-weight:400"></span></h2>
 <div style="display:flex;gap:10px;align-items:flex-end"><label style="display:flex;gap:6px;align-items:center;font-size:14px;white-space:nowrap"><input type="checkbox" id="listBad"> เฉพาะที่ผู้ใช้บอกว่าไม่ถูก</label><label class="f" style="width:260px">ค้นหาเลขพัสดุ / ที่ทำการ<input id="listQ" placeholder="เช่น LX123456785TH"></label></div></div>
+<label id="picBox" hidden style="display:flex;gap:8px;align-items:center;font-size:14px;margin-top:10px"><input type="checkbox" id="picOn"><span>รับรูปจ่าหน้าจากทุกเครื่อง <span class="muted">· มีชื่อ ที่อยู่ และเบอร์โทรลูกค้า เห็นเฉพาะผู้ดูแล ลบอัตโนมัติเมื่อครบ 30 วัน</span></span></label>
 <div class="scroll" style="max-height:560px;overflow-y:auto;margin-top:10px"><table id="scanList"></table></div></div>
 <p class="muted">นับจากพัสดุที่กดยืนยันรับฝากหรือปฏิเสธในแอป "แก้ก่อนรับฝาก" คือชิ้นที่ผลแรกเป็นเหลืองหรือแดง ซึ่งถ้าไม่มีระบบอาจถูกส่งออกไปทั้งที่ยังไม่ครบ</p>
 </section>
@@ -140,6 +142,9 @@ body.viewer #newRule,body.viewer #newMemo,body.viewer #shSave,body.viewer #shDel
 <div class="card scroll"><table id="auditTable"></table></div>
 </section>
 </main>
+
+<!-- Label photo -->
+<div class="sheet" id="psheet" role="dialog" aria-modal="true" aria-labelledby="pT"><div class="in"><h3 id="pT"></h3><img id="pImg" alt="รูปจ่าหน้าพัสดุ" style="display:block;width:100%;max-height:74vh;object-fit:contain;border-radius:10px;background:#0002"><div style="display:flex;gap:10px;justify-content:space-between;margin-top:12px"><button class="btn" id="pDel" type="button">ลบรูปนี้</button><button class="btn blue" id="pClose" type="button">ปิด</button></div></div></div>
 
 <!-- Rule editor -->
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="in">
@@ -247,6 +252,7 @@ async function loadStats(){
  const days=+$('range').value;let since=null;
  if(days){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(days-1));since=d.toISOString()}
  const {data,error}=await sb.rpc('scan_list',{since});if(error){toast('โหลดสถิติไม่ได้: '+error.message);return}
+ pics=new Map();if(me.role==='admin'){const r=await sb.rpc('scan_photos',{since});(r.data||[]).forEach(x=>pics.set(x.id,x.cid));loadPhotoSwitch()}
  const offices=[...new Set(data.map(s=>s.office).filter(Boolean))].sort();const keep=$('officeF').value;
  $('officeF').innerHTML='<option value="">ทุกที่ทำการ</option>'+offices.map(o=>`<option ${o===keep?'selected':''}>${esc(o)}</option>`).join('');
  scans=$('officeF').value?data.filter(s=>s.office===$('officeF').value):data;
@@ -262,11 +268,24 @@ async function loadStats(){
  table($('byDay'),['วันที่','ผ่าน','แก้แล้วผ่าน','ปฏิเสธ','รวม'],dr.map(([d,v])=>[new Date(d).toLocaleDateString('th-TH',{day:'numeric',month:'short'}),v.ok||0,v.fix||0,v.stop||0,v.n]),dm);drawList()}
 const LV={ok:'<span style="color:var(--ok)">เขียว</span>',warn:'<span style="color:var(--warn)">เหลือง</span>',stop:'<span style="color:var(--stop)">แดง</span>'};
 const OC={ok:'ผ่านทันที',fix:'แก้แล้วผ่าน',stop:'ปฏิเสธ'},SRC={photo:'ถ่ายรูป',sample:'ตัวอย่าง',manual:'กรอกเอง'};
+/* label photos: admins only. The link works for two minutes and is not saved anywhere. */
+let pics=new Map();
+async function loadPhotoSwitch(){const {data}=await sb.from('app_settings').select('value').eq('key','photo_upload').maybeSingle();$('picBox').hidden=false;$('picOn').checked=!!(data&&data.value===true)}
+$('picOn').addEventListener('change',async()=>{const v=$('picOn').checked,{data,error}=await sb.from('app_settings').update({value:v,updated_at:new Date().toISOString()}).eq('key','photo_upload').select();
+ if(error||!data||!data.length){$('picOn').checked=!v;toast('บันทึกไม่ได้');return}toast(v?'เปิดส่งรูปแล้ว มีผลเมื่อแต่ละเครื่องเปิดแอปครั้งถัดไป':'ปิดส่งรูปแล้ว')});
+const closePic=()=>{$('psheet').classList.remove('on');$('pImg').removeAttribute('src')};
+let picNow=null;
+$('scanList').addEventListener('click',async e=>{const b=e.target.closest('[data-pic]');if(!b)return;const id=+b.dataset.pic,cid=pics.get(id),s=scans.find(x=>x.id===id);b.disabled=true;
+ const {data,error}=await sb.storage.from('labels').createSignedUrl(cid+'.jpg',120);b.disabled=false;if(error){toast('เปิดรูปไม่ได้: '+error.message);return}
+ picNow=id;$('pT').textContent=(s&&s.tracking||'ไม่มีเลขพัสดุ')+' · '+(s?dt(s.created_at):'');$('pImg').src=data.signedUrl;$('psheet').classList.add('on');$('pClose').focus()});
+$('pClose').addEventListener('click',closePic);$('psheet').addEventListener('click',e=>{if(e.target.id==='psheet')closePic()});
+let delAsk=0;$('pDel').addEventListener('click',async()=>{if(Date.now()-delAsk>4000){delAsk=Date.now();$('pDel').textContent='กดอีกครั้งเพื่อลบรูป';setTimeout(()=>$('pDel').textContent='ลบรูปนี้',4000);return}
+ delAsk=0;const {error}=await sb.storage.from('labels').remove([pics.get(picNow)+'.jpg']);$('pDel').textContent='ลบรูปนี้';if(error){toast('ลบไม่ได้: '+error.message);return}pics.delete(picNow);closePic();drawList();toast('ลบรูปแล้ว')});
 function drawList(){const q=($('listQ').value||'').trim().toUpperCase();
  const bad=$('listBad').checked;const rows=scans.filter(s=>(!bad||s.verdict==='bad')).filter(s=>!q||String(s.tracking||'').includes(q)||String(s.office||'').toUpperCase().includes(q));
  $('listN').textContent=`${rows.length} ชิ้น`+(rows.length>1000?' · แสดง 1,000 ล่าสุด':'');
- $('scanList').innerHTML='<tr><th>วันเวลา</th><th>ที่ทำการ</th><th>เลขพัสดุ</th><th>ปลายทาง</th><th>บริการ</th><th>ผลครั้งแรก</th><th>ผลสุดท้าย</th><th>กฎที่เจอ</th><th>วิธี</th><th>ผู้ใช้ประเมิน</th></tr>'+
-  (rows.length?rows.slice(0,1000).map(s=>`<tr><td style="white-space:nowrap">${new Date(s.created_at).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td><td>${esc(s.office||'(ไม่ระบุ)')}</td><td style="font-family:monospace;white-space:nowrap"><b>${esc(s.tracking||'—')}</b></td><td>${esc(s.country||'')}</td><td>${esc(s.service||'')}</td><td>${LV[s.first_level]||''}</td><td>${OC[s.outcome]||esc(s.outcome||'')}</td><td class="muted">${(s.rule_ids||[]).map(r=>`<button type="button" class="rid" data-rid="${esc(r)}" title="${esc(ruleName(r))}">${esc(r)}</button>`).join(' ')}</td><td class="muted">${SRC[s.source]||esc(s.source||'')}</td><td>${s.verdict==='ok'?'👍 ถูก':s.verdict==='bad'?`<b style="color:var(--stop)">👎 ไม่ถูก</b><div class="muted" style="font-size:13px;max-width:280px">${esc([...(s.reasons||[]),s.note||''].filter(Boolean).join(' · '))}</div>`:'<span class="muted">—</span>'}</td></tr>`).join(''):'<tr><td colspan="10" class="muted">ยังไม่มีข้อมูล</td></tr>')}
+ $('scanList').innerHTML='<tr><th>วันเวลา</th><th>ที่ทำการ</th><th>เลขพัสดุ</th><th>ปลายทาง</th><th>บริการ</th><th>ผลครั้งแรก</th><th>ผลสุดท้าย</th><th>กฎที่เจอ</th><th>วิธี</th><th>ผู้ใช้ประเมิน</th><th>รูป</th></tr>'+
+  (rows.length?rows.slice(0,1000).map(s=>`<tr><td style="white-space:nowrap">${new Date(s.created_at).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td><td>${esc(s.office||'(ไม่ระบุ)')}</td><td style="font-family:monospace;white-space:nowrap"><b>${esc(s.tracking||'—')}</b></td><td>${esc(s.country||'')}</td><td>${esc(s.service||'')}</td><td>${LV[s.first_level]||''}</td><td>${OC[s.outcome]||esc(s.outcome||'')}</td><td class="muted">${(s.rule_ids||[]).map(r=>`<button type="button" class="rid" data-rid="${esc(r)}" title="${esc(ruleName(r))}">${esc(r)}</button>`).join(' ')}</td><td class="muted">${SRC[s.source]||esc(s.source||'')}</td><td>${s.verdict==='ok'?'👍 ถูก':s.verdict==='bad'?`<b style="color:var(--stop)">👎 ไม่ถูก</b><div class="muted" style="font-size:13px;max-width:280px">${esc([...(s.reasons||[]),s.note||''].filter(Boolean).join(' · '))}</div>`:'<span class="muted">—</span>'}</td><td>${pics.has(s.id)?`<button type="button" class="btn blue" data-pic="${s.id}">ดูรูป</button>`:'<span class="muted">—</span>'}</td></tr>`).join(''):'<tr><td colspan="11" class="muted">ยังไม่มีข้อมูล</td></tr>')}
 $('listQ').addEventListener('input',drawList);$('listBad').addEventListener('change',drawList);
 $('range').addEventListener('change',loadStats);$('officeF').addEventListener('change',loadStats);$('reload').addEventListener('click',loadStats);
 $('csv').addEventListener('click',()=>{const cols=['created_at','office','tracking','verdict','note','country','service','first_level','outcome','rule_ids','source'];

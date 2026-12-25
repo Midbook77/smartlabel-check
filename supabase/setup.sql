@@ -309,3 +309,36 @@ grant execute on function public.scan_list(timestamptz) to authenticated;
 -- v1.8.7: rules that start on a date (blue heads-up before, real level from that day)
 alter table public.rules add column if not exists starts_on date;
 alter table public.rules add column if not exists level_on_start text check (level_on_start is null or level_on_start in ('stop','warn','info'));
+
+-- v1.8.17: label photos for the admin dashboard. Private bucket "labels", admins only, 30 days.
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
+values ('labels','labels',false,524288,array['image/jpeg']) on conflict (id) do nothing;
+create table if not exists public.app_settings (key text primary key, value jsonb not null, updated_at timestamptz not null default now());
+alter table public.app_settings enable row level security;
+create policy "settings: everyone reads" on public.app_settings for select to anon, authenticated using (true);
+create policy "settings: admin edits" on public.app_settings for update to authenticated using (private.is_admin()) with check (private.is_admin());
+revoke all on public.app_settings from anon, authenticated;
+grant select on public.app_settings to anon, authenticated;
+grant update on public.app_settings to authenticated;
+insert into public.app_settings (key,value) values ('photo_upload','true') on conflict do nothing;
+create or replace function private.can_add_photo(n text) returns boolean language plpgsql stable security definer set search_path = '' as $$
+begin
+  if n !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$' then return false; end if;
+  return coalesce((select value = 'true'::jsonb from public.app_settings where key='photo_upload'), false)
+     and exists (select 1 from public.scans where cid = left(n,36)::uuid and source = 'photo' and created_at > now() - interval '2 days');
+end $$;
+revoke execute on function private.can_add_photo(text) from public;
+grant usage on schema private to anon, authenticated;
+grant execute on function private.can_add_photo(text) to anon, authenticated;
+create policy "labels: add for a fresh scan" on storage.objects for insert to anon, authenticated with check (bucket_id = 'labels' and private.can_add_photo(name));
+create policy "labels: admin reads" on storage.objects for select to authenticated using (bucket_id = 'labels' and private.is_admin());
+create policy "labels: admin deletes" on storage.objects for delete to authenticated using (bucket_id = 'labels' and private.is_admin());
+create or replace function public.scan_photos(since timestamptz default null) returns table (id bigint, cid uuid)
+language sql stable security definer set search_path = '' as $$
+  select s.id, s.cid from public.scans s join storage.objects o on o.bucket_id = 'labels' and o.name = s.cid::text || '.jpg'
+  where private.is_admin() and (since is null or s.created_at >= since) order by s.created_at desc limit 10000;
+$$;
+revoke execute on function public.scan_photos(timestamptz) from public, anon;
+grant execute on function public.scan_photos(timestamptz) to authenticated;
+-- Photos older than 30 days are deleted by the Edge Function supabase/functions/purge-labels, called daily by pg_cron:
+-- select cron.schedule('purge-labels-daily','17 19 * * *',$$select net.http_post(url:='https://<project>.supabase.co/functions/v1/purge-labels', body:='{}'::jsonb)$$);

@@ -249,7 +249,7 @@ body.out .tabs{display:none}
 <!-- History -->
 <section class="screen" id="s-hist" aria-label="ประวัติ">
 <div class="sec" style="margin-top:4px">ประวัติการตรวจ · แตะรายการเพื่อดูรูปและผลตรวจ</div>
-<p style="font-size:13px;color:var(--soft);margin:2px 0 8px;display:flex;gap:10px;align-items:center;justify-content:space-between"><span>รูปจ่าหน้าอยู่ในเครื่องนี้เท่านั้น แอปลบให้อัตโนมัติเมื่อครบ 30 วัน</span><button class="btn" id="hClear" type="button" style="flex:none">ล้างประวัติ</button></p>
+<p style="font-size:13px;color:var(--soft);margin:2px 0 8px;display:flex;gap:10px;align-items:center;justify-content:space-between"><span><span id="picNote"></span></span><button class="btn" id="hClear" type="button" style="flex:none">ล้างประวัติ</button></p>
 <ul class="hist" id="hist"></ul>
 </section>
 
@@ -311,7 +311,7 @@ body.out .tabs{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.8.16';
+const APP_VER='1.8.17';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -542,8 +542,8 @@ $('shJump').addEventListener('click',()=>$('shShot').scrollIntoView({behavior:'s
 $('done').addEventListener('click',()=>{if(bItem){leaveItem();return}finish(cur.firstLv==='ok'?'ok':'fix')});
 function finish(k){
  if(bItem){if(k==='stop')bItem.rejected=true;leaveItem();toast(k==='stop'?'แยกชิ้นนี้ออก: ปฏิเสธรับฝาก':'');return}
- const keep=shot;shot=null;addHist(cur,done,k,keep);
- const cid=logScan({office:me.office||'',tracking:trkOf(cur),country:cur.c,service:cur.s,first_level:cur.firstLv||null,outcome:k,rule_ids:cur.firstIds||[],source:cur.via||'manual'});askFb([{cid,trk:cur.trk||''}]);
+ const keep=shot;shot=null;const picId=addHist(cur,done,k,keep);
+ const cid=logScan({office:me.office||'',tracking:trkOf(cur),country:cur.c,service:cur.s,first_level:cur.firstLv||null,outcome:k,rule_ids:cur.firstIds||[],source:cur.via||'manual'});if(cur.via==='photo')queuePhoto(cid,picId);askFb([{cid,trk:cur.trk||''}]);
  toast(k==='stop'?'บันทึก: ปฏิเสธรับฝาก':'บันทึก: รับฝากแล้ว '+(cur.trk||''));
  clearCur();drawStats();go('scan');
 }
@@ -559,13 +559,13 @@ const ld=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+
 const HL={ok:['ผ่าน','g-ok'],fix:['แก้แล้วผ่าน','g-fix'],stop:['ปฏิเสธ','g-stop']};
 const idb=(()=>{let p;return()=>p||(p=new Promise((ok,no)=>{try{const r=indexedDB.open('slc',1);r.onupgradeneeded=()=>r.result.createObjectStore('shots');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}))})();
 const idbDo=(mode,fn)=>idb().then(db=>new Promise((ok,no)=>{const tx=db.transaction('shots',mode),st=tx.objectStore('shots');const r=fn(st);tx.oncomplete=()=>ok(r&&r.result);tx.onerror=()=>no(tx.error)}));
-function shrink(url){return new Promise(ok=>{const im=new Image();im.onload=()=>{const m=1400,k=Math.min(1,m/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>ok(b),'image/jpeg',.72)};im.onerror=()=>ok(null);im.src=url})}
+function shrink(url,m=1400,q=.72){return new Promise(ok=>{const im=new Image();im.onload=()=>{const k=Math.min(1,m/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>ok(b),'image/jpeg',q)};im.onerror=()=>ok(null);im.src=url})}
 function addHist(d,doneSet,k,url){const a=assess(d,doneSet),id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
  const iss=(d.firstIds?a.res.filter(x=>x.lv==='ok'||d.firstIds.includes(x.id)):a.res).map(x=>({lv:x.lv,t:x.t,memo:x.memo||'',did:doneSet.has(x.id)}));
  countDay(k);hist.unshift({id,d:new Date().toISOString(),t:new Date().toTimeString().slice(0,5),trk:d.trk||'—',c:d.c,s:d.s,k,items:d.items||'',hs:d.hs||'',v:d.v,cur:d.cur||'',o:d.o||'',w:d.w||0,iss,pic:!!url});
  const gone=hist.slice(HMAX);hist=hist.slice(0,HMAX);save();
  gone.forEach(h=>h.pic&&idbDo('readwrite',st=>st.delete(h.id)).catch(()=>{}));
- if(url)shrink(url).then(b=>b&&idbDo('readwrite',st=>st.put(b,id))).catch(()=>{}).finally(()=>{URL.revokeObjectURL(url);if($('s-hist').classList.contains('on'))drawHist()})}
+ if(url)shrink(url).then(b=>b&&idbDo('readwrite',st=>st.put(b,id))).then(()=>flushPhotos()).catch(()=>{}).finally(()=>{URL.revokeObjectURL(url);if($('s-hist').classList.contains('on'))drawHist()});return url?id:null}
 /* label photos show customer names and addresses: delete them 30 days after the check; the result line (no name or address) stays */
 const PIC_DAYS=30;
 async function purgePics(){const old=Date.now()-PIC_DAYS*864e5;let n=0;hist.forEach(h=>{if(h.pic&&!(new Date(h.d||0).getTime()>old)){h.pic=false;n++}});if(n)save();
@@ -575,7 +575,7 @@ async function purgePics(){const old=Date.now()-PIC_DAYS*864e5;let n=0;hist.forE
 purgePics();setInterval(purgePics,3600e3);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')purgePics()});
 let clearAsk=0;$('hClear').addEventListener('click',()=>{const b=$('hClear');if(!hist.length){toast('ยังไม่มีประวัติ');return}
  if(Date.now()-clearAsk>4000){clearAsk=Date.now();b.textContent='แตะอีกครั้งเพื่อลบทั้งหมด';setTimeout(()=>{b.textContent='ล้างประวัติ'},4000);return}
- clearAsk=0;b.textContent='ล้างประวัติ';dayStats();hist=[];save();idbDo('readwrite',st=>st.clear()).catch(()=>{});drawHist();toast('ลบประวัติและรูปในเครื่องนี้แล้ว')});
+ clearAsk=0;b.textContent='ล้างประวัติ';dayStats();hist=[];save();upQ=[];saveUp();idbDo('readwrite',st=>st.clear()).catch(()=>{});drawHist();toast('ลบประวัติและรูปในเครื่องนี้แล้ว')});
 let hUrls=[];
 let hShow=50;/* 50 rows at a time, so hundreds of photos are not opened at once */
 function drawHist(){hUrls.forEach(u=>URL.revokeObjectURL(u));hUrls=[];let day='';const td=new Date().toDateString();
@@ -844,8 +844,8 @@ function leaveItem(silent){const it=bItem;if(!it)return;it.p=cur;it.done=new Set
 function cancelBatch(){if(!batch)return;batch.items.forEach(i=>URL.revokeObjectURL(i.url));batch=null;bItem=null;cur=null;done.clear();OPEN.clear();shot=null;resetVf();drawPend();
  $('multiT').textContent='รับฝากหลายชิ้น';go('scan');toast('ยกเลิกชุดนี้แล้ว')}
 function acceptBatch(){let a=0,r=0;const fbItems=[];batch.items.forEach(it=>{const d=it.p;if(!d)return;const k=it.rejected?'stop':(d.firstLv==='ok'?'ok':'fix');it.rejected?r++:a++;
-  addHist(d,it.done,k,it.url);it.kept=true;
-  fbItems.push({cid:logScan({office:me.office||'',tracking:trkOf(d),country:d.c,service:d.s,first_level:d.firstLv||null,outcome:k,rule_ids:d.firstIds||[],source:'photo'}),trk:d.trk||''})});askFb(fbItems);
+  const picId=addHist(d,it.done,k,it.url);it.kept=true;
+  const cid=logScan({office:me.office||'',tracking:trkOf(d),country:d.c,service:d.s,first_level:d.firstLv||null,outcome:k,rule_ids:d.firstIds||[],source:'photo'});queuePhoto(cid,picId);fbItems.push({cid,trk:d.trk||''})});askFb(fbItems);
  save();batch.items.forEach(i=>{if(!i.kept)URL.revokeObjectURL(i.url)});batch=null;bItem=null;$('multiT').textContent='รับฝากหลายชิ้น';drawStats();drawPend();go('scan');
  toast(`บันทึกแล้ว: รับฝาก ${a} ชิ้น`+(r?` · ปฏิเสธ ${r} ชิ้น`:''))}
 const sheetGone=()=>{if(bItem&&!$('s-result').classList.contains('on'))leaveItem(true)};
@@ -916,6 +916,7 @@ async function loadRules(){
  try{RULES=JSON.parse(localStorage.getItem('slc_rules')||'[]');MEMOS=Object.fromEntries(JSON.parse(localStorage.getItem('slc_memos')||'[]').map(m=>[m.id,m]))}catch(e){}
  if(RULES.length)drawRules();
  if(!sb){useSaved('เชื่อมต่อระบบไม่ได้ ใช้กฎที่บันทึกไว้ในเครื่อง');drawRules();return}
+ sb.from('app_settings').select('value').eq('key','photo_upload').maybeSingle().then(r=>{if(r&&r.data){setPhotoOn(r.data.value===true);flushPhotos()}},()=>{});
  const [{data,error},mres]=await Promise.all([sb.from('rules').select('*').eq('active',true).order('sort').order('id'),sb.from('memos').select('*')]);
  if(mres&&mres.data){MEMOS=Object.fromEntries(mres.data.map(m=>[m.id,m]));try{localStorage.setItem('slc_memos',JSON.stringify(mres.data))}catch(e){}}
  else{try{MEMOS=Object.fromEntries(JSON.parse(localStorage.getItem('slc_memos')||'[]').map(m=>[m.id,m]))}catch(e){}}
@@ -933,7 +934,27 @@ async function flushScans(){if(!sb||!pending.length||flushing)return;flushing=tr
  const put=async(tb,list)=>{if(!list.length)return true;const {error}=await sb.from(tb).insert(list);if(!error)return true;if(!/^2[23]/.test(String(error.code||'')))return false;
   if(list.length===1)return true;for(const r of list)if(!await put(tb,[r]))return false;return true};
  let ok=false;try{if(await put('scans',sc)&&await put('scan_feedback',fb)){ok=true;pending=pending.slice(rows.length);savePending()}}catch(e){}finally{flushing=false}
- if(ok&&pending.length)flushScans()}
+ if(ok&&pending.length)flushScans();else if(ok)flushPhotos()}
+/* label photos go to the private bucket "labels" (admins only, deleted after 30 days) once their scan row is saved. The switch is in the admin page. */
+let photoOn=false;try{photoOn=localStorage.getItem('slc_photo')==='1'}catch(e){}
+function setPhotoOn(v){photoOn=v;try{localStorage.setItem('slc_photo',v?'1':'0')}catch(e){}
+ $('picNote').textContent=v?'รูปจ่าหน้าเก็บในเครื่องนี้ และส่งให้ผู้ดูแลระบบดู · ลบอัตโนมัติเมื่อครบ 30 วัน':'รูปจ่าหน้าอยู่ในเครื่องนี้เท่านั้น · ลบอัตโนมัติเมื่อครบ 30 วัน'}
+setPhotoOn(photoOn);
+let upQ=[];try{upQ=JSON.parse(localStorage.getItem('slc_up')||'[]')}catch(e){upQ=[]}
+const saveUp=()=>{try{localStorage.setItem('slc_up',JSON.stringify(upQ.slice(-500)))}catch(e){}};
+const queuePhoto=(cid,id)=>{if(id&&photoOn){upQ.push({cid,id,n:0,t:Date.now()});saveUp();flushPhotos()}};
+let upBusy=false;
+async function flushPhotos(){if(!sb||!photoOn||upBusy||!upQ.length)return;upBusy=true;
+ try{for(const it of upQ.slice()){
+  if(pending.some(p=>p.cid===it.cid&&!p._fb))continue;/* the scan row must arrive first */
+  const drop=()=>{upQ=upQ.filter(x=>x!==it);saveUp()};
+  const b=await idbDo('readonly',st=>st.get(it.id)).catch(()=>null);
+  if(!b){if(Date.now()-it.t>6e5)drop();continue}
+  const u=URL.createObjectURL(b),small=await shrink(u,1200,.6);URL.revokeObjectURL(u);if(!small){drop();continue}
+  const {error}=await sb.storage.from('labels').upload(it.cid+'.jpg',small,{contentType:'image/jpeg',upsert:false});
+  if(!error||/exist|duplicate/i.test(error.message||'')){drop();continue}
+  if(!error.statusCode&&!error.status)break;/* no network: keep and try later */
+  if(++it.n>=5)drop();else saveUp()}}catch(e){}finally{upBusy=false}}
 /* weights are kept in kg inside (rules use kg); staff see and type grams */
 function todayISO(){const d=new Date(Date.now()+7*3600e3);return d.toISOString().slice(0,10)}
 function gram(kg){return Math.round(+kg*1000).toLocaleString('en-US')}
