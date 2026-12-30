@@ -159,6 +159,7 @@ body.viewer #newRule,body.viewer #newMemo,body.viewer #shSave,body.viewer #shDel
 <label class="f w">เหตุผล (ใส่ {kw} แทนคำที่ตรวจพบ)<input id="f_reason"></label>
 <label class="f">ประเทศปลายทาง (คั่นด้วย , ว่าง = ทุกประเทศ, EU = 27 ประเทศ, EUT = ดินแดนในเครือ EU 8 แห่ง)<input id="f_countries" placeholder="US, EU"></label>
 <label class="f">ยกเว้นประเทศ<input id="f_exclude_countries"></label>
+<label class="f">เฉพาะเลขพัสดุที่ขึ้นต้นด้วย (ว่าง = ทุกเลข · ใช้กับ Courier Post Plus)<input id="f_prefixes" placeholder="เช่น QP, QT"></label>
 <label class="f">บริการ (ว่าง = ทุกบริการ)<input id="f_services" placeholder="EMS, EPACKET, EPACKET_ALLIN, EPACKET_DDP, AIR, SURF, CP, CPP, REG, ORD"></label>
 <label class="f">คำในชื่อสิ่งของ (ว่าง = ไม่ใช้เงื่อนไขนี้)<input id="f_keywords" placeholder="TOY, DOLL"></label>
 <label class="f">วิธีจับคำในชื่อสิ่งของ<select id="f_keyword_mode"><option value="contains">มีคำนี้อยู่ในชื่อ</option><option value="only">ชื่อมีแต่คำกว้างๆ เหล่านี้ (เช่น GIFT)</option></select></label>
@@ -176,6 +177,7 @@ body.viewer #newRule,body.viewer #newMemo,body.viewer #shSave,body.viewer #shDel
 <label class="f">ประเภทที่ต้องเป็น<select id="f_require_category"><option value="">ไม่กำหนด</option><option value="gift">Gift</option><option value="merch">Merchandise</option><option value="doc">Documents</option><option value="sample">Sample</option><option value="other">Other</option></select></label>
 <label class="f">ข้อความเมื่อผ่าน<input id="f_ok_text"></label>
 <label class="f">เริ่มใช้วันที่ (ว่าง = ใช้ทันที · ก่อนวันนี้แสดงเป็นสีฟ้า)<input id="f_starts_on" type="date"></label>
+<label class="f">ใช้ถึงวันที่ (ว่าง = ไม่มีกำหนด)<input id="f_ends_on" type="date"></label>
 <label class="f">ระดับเมื่อถึงวันเริ่ม<select id="f_level_on_start"><option value="">เหมือนระดับปกติ</option><option value="stop">แดง</option><option value="warn">เหลือง</option><option value="info">ฟ้า</option></select></label>
 <label class="f w">บันทึกสั่งการที่เป็นที่มา (พนักงานเห็นในหน้าผลตรวจ)<select id="f_memo_id"><option value="">— ยังไม่ระบุ —</option></select></label>
 <label class="f w">หมายเหตุภายใน (พนักงานไม่เห็น)<input id="f_source"></label>
@@ -335,8 +337,8 @@ $('showOff').addEventListener('change',drawRules);
 $('ruleTable').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(tr)openRule(rules.find(r=>r.id===tr.dataset.id))});
 $('ruleTable').addEventListener('keydown',e=>{if(e.key==='Enter'){const tr=e.target.closest('tr[data-id]');if(tr)openRule(rules.find(r=>r.id===tr.dataset.id))}});
 $('newRule').addEventListener('click',()=>openRule(null));
-const TXT=['id','sort','level','fix','scope','title','reason','require_currency','require_origin','max_value','max_value_currency','max_weight','require_category','ok_text','source','keyword_mode','require_text','memo_id','starts_on','level_on_start'];
-const ARR=['countries','exclude_countries','services','keywords','label_keywords','categories'],BOOL=['require_value_gt0','forbid_company','active'];
+const TXT=['id','sort','level','fix','scope','title','reason','require_currency','require_origin','max_value','max_value_currency','max_weight','require_category','ok_text','source','keyword_mode','require_text','memo_id','starts_on','ends_on','level_on_start'];
+const ARR=['prefixes','countries','exclude_countries','services','keywords','label_keywords','categories'],BOOL=['require_value_gt0','forbid_company','active'];
 let editing=null;
 function openRule(r){editing=r;const d=r||{level:'warn',fix:'tick',active:true,sort:(Math.max(0,...rules.map(x=>x.sort))+10)};
  $('shT').textContent=r?'แก้กฎ '+r.id:'เพิ่มกฎใหม่';$('f_id').disabled=!!r;$('shDel').hidden=!r;$('shErr').textContent='';

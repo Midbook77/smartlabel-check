@@ -342,3 +342,7 @@ revoke execute on function public.scan_photos(timestamptz) from public, anon;
 grant execute on function public.scan_photos(timestamptz) to authenticated;
 -- Photos older than 30 days are deleted by the Edge Function supabase/functions/purge-labels, called daily by pg_cron:
 -- select cron.schedule('purge-labels-daily','17 19 * * *',$$select net.http_post(url:='https://<project>.supabase.co/functions/v1/purge-labels', body:='{}'::jsonb)$$);
+
+-- v1.8.18: rules for some tracking letters only (Courier Post Plus QC, QP ...) and rules with a last day
+alter table public.rules add column if not exists prefixes text[] not null default '{}';
+alter table public.rules add column if not exists ends_on date;

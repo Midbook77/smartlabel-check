@@ -311,7 +311,7 @@ body.out .tabs{display:none}
 <script src="config.js"></script>
 <script>
 /* app version: raise this with every change; the Android build copies it into the APK */
-const APP_VER='1.8.17';
+const APP_VER='1.8.18';
 
 {
 document.getElementById('verT').textContent='v'+APP_VER;
@@ -337,7 +337,8 @@ const NAME=Object.fromEntries(COUNTRIES.map(c=>[c[0],c[1]]));
 const SERVICES=[['EMS','EMS World'],['EPACKET','ePacket'],['EPACKET_ALLIN','ePacket all-in'],['EPACKET_DDP','ePacket DDP'],['AIR','พัสดุทางอากาศ'],['SURF','พัสดุภาคพื้น'],['CP','Courier Post'],['CPP','Courier Post Plus'],['REG','ไปรษณีย์ภัณฑ์ลงทะเบียน'],['ORD','ไปรษณีย์ภัณฑ์ธรรมดา']];
 /* Service from the first letters of the tracking number (same for every destination). */
 const PREFIX={FC:'CPP',FD:'CPP',EE:'EMS',CP:'AIR',CS:'SURF',LX:'EPACKET',LA:'EPACKET_ALLIN',LI:'EPACKET_ALLIN',LE:'EPACKET_DDP'};
-function svcFromTrk(t){t=String(t||'').toUpperCase().replace(/\s/g,'');if(!/^[A-Z]{2}\d/.test(t))return '';return PREFIX[t.slice(0,2)]||(t[0]==='R'?'REG':t[0]==='U'?'ORD':'')}
+/* Courier Post Plus: QA-QZ from 4 Jan 2570 (memo 4157), FA-FZ before that */
+function svcFromTrk(t){t=String(t||'').toUpperCase().replace(/\s/g,'');if(!/^[A-Z]{2}\d/.test(t))return '';return PREFIX[t.slice(0,2)]||(t[0]==='Q'||t[0]==='F'?'CPP':t[0]==='R'?'REG':t[0]==='U'?'ORD':'')}
 const SVC=Object.fromEntries(SERVICES);
 const KW={cpsc:['TOY','DOLL','FIGURE','BABY','DIAPER','KIDS','CHILD','INFANT','PLUSH'],fda:['FOOD','SNACK','MEDICINE','SUPPLEMENT','VITAMIN','TEA','SAUCE','CANDY','DRIED','HERB'],
  eudr:['RUBBER','PALM','WOOD','WOODEN','COFFEE','COCOA','CHOCOLATE','BEEF','LEATHER','FURNITURE'],dg:['LITHIUM','BATTERY','POWER BANK','POWERBANK','PERFUME','LIGHTER','AEROSOL'],ban:['CANNABIS','MARIJUANA','KRATOM']};
@@ -375,10 +376,19 @@ const ACCESS=/\b(CASE|COVER|BAG|SLEEVE|STICKER|STRAP|BAND|STAND|HOLDER|CABLE|FIL
 const PARTS=t=>String(t||'').toUpperCase().split(/,|&|\+|\/(?!O\b)|;|\bAND\b|\bWITH\b(?! *OUT)/).map(x=>x.trim()).filter(Boolean);
 function runRule(r,d){
  const L=x=>x||[];
+ if(r.ends_on&&todayISO()>r.ends_on)return null;
  if(L(r.countries).length&&!inC(r.countries,d.c))return null;
  if(inC(r.exclude_countries,d.c))return null;
- if(L(r.services).length&&!r.services.includes(d.s))return null;
+ /* service "CPPQ" = Courier Post Plus when the tracking letters are known. App versions before 1.8.18 do not know it, so they skip these rules */
+ const cppq=L(r.services).includes('CPPQ')&&d.s==='CPP';
+ if(L(r.services).length&&!r.services.includes(d.s)&&!cppq)return null;
  if(L(r.categories).length&&!r.categories.includes(d.cat))return null;
+ /* prefixes: the rule is for these tracking letters only. FP is the old name of QP and so on. A rule for service CPP (not CPPQ) also shows when no number is known,
+    but then nobody knows if it is DDU or DDP, so it can only be a yellow check */
+ let unsure=false;
+ if(L(r.prefixes).length){const t=String(d.trk||'').toUpperCase(),has2=/^[A-Z]{2}\d/.test(t),a=t.slice(0,2);
+  if(!has2||!/^[FQ]/.test(a)){if(cppq)return null;unsure=true}
+  else if(!r.prefixes.includes(a)&&!(!cppq&&a[0]==='F'&&r.prefixes.includes('Q'+a[1])))return null}
  let kw=[];
  if(L(r.keywords).length){const ks=r.keywords.map(k=>String(k).toUpperCase());
   if(r.keyword_mode==='only'){if(!String(d.items||'').split(', ').some(x=>onlyVague(x,ks)))return null;kw=has(' '+(d.items||'')+' ',ks)}
@@ -392,7 +402,8 @@ function runRule(r,d){
   const to=raw.search(/\bTO\s*[:;]/),rcv=to>0?raw.slice(to):raw,lk=r.label_keywords.map(k=>String(k).toUpperCase()).filter(k=>has(/BOX|^(APO|FPO|DPO)$/.test(k)?rcv:raw,[k]).length);if(!lk.length)return null;kw=kw.concat(lk)}
  let reason=(r.reason||'').replace('{kw}',kw.join(', '));
  /* a rule with a start date is only a blue heads-up before that day, then takes its real level */
- const lvl=r.starts_on&&r.level_on_start?(todayISO()>=r.starts_on?r.level_on_start:'info'):r.level;
+ let lvl=r.starts_on&&r.level_on_start?(todayISO()>=r.starts_on?r.level_on_start:'info'):r.level;if(unsure&&lvl==='stop')lvl='warn';
+ if(unsure)reason='ถ้าเป็นแบบ DDU ข้ามข้อนี้ได้ · '+reason;
  if(r.starts_on&&todayISO()<r.starts_on)return {lv:'info',t:r.title,r:reason};
  const out=t=>lvl==='stop'?S(t,reason):lvl==='info'?{lv:'info',t,r:reason}:W(t,reason,r.fix||'tick');
  if(r.require_text){
@@ -401,6 +412,7 @@ function runRule(r,d){
   return out(r.title)}
  const checks=r.require_value_gt0||r.require_currency||r.require_origin||r.max_value!=null||r.max_weight!=null||r.require_category||r.forbid_company;
  if(!checks)return out(r.title);
+ if(L(r.prefixes).length&&r.max_value!=null&&!(d.v>0))return W(`กรอกมูลค่า เพื่อตรวจเพดาน ${Number(r.max_value).toLocaleString('en-US')} ${r.max_value_currency||''}`,reason,'data');
  const p=[];
  if(r.forbid_company&&d.co)p.push('ผู้รับเป็นบริษัทหรือร้านค้า');
  if(r.require_currency&&d.cur!==r.require_currency)p.push('สกุลเงินต้องเป็น '+r.require_currency);
